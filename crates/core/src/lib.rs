@@ -2,9 +2,13 @@
 pub mod classify;
 mod crypto;
 pub mod files;
+pub mod formats;
+pub mod fuzzy;
 pub mod history;
 pub mod images;
+pub mod openers;
 pub mod place;
+pub mod redact;
 pub mod rules;
 pub mod settings;
 mod store;
@@ -93,6 +97,8 @@ pub struct Meta {
     pub height: u32,
     pub rich: bool,
     pub code: bool,
+    /// Text found inside an image, without its secrets. None means not read yet.
+    pub image_text: Option<String>,
     #[serde(with = "serde_bytes")]
     pub hash: Vec<u8>,
 }

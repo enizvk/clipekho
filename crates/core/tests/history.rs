@@ -15,7 +15,7 @@ fn new() -> Box1 {
     Box1 { dir, h }
 }
 fn cap(s: &str) -> Captured {
-    Captured { payload: Payload { text: Some(s.into()), ..Default::default() }, app: Some("Notes".into()), app_id: Some("com.notes".into()) }
+    Captured { payload: Payload { text: Some(s.into()), ..Default::default() }, app: Some("Notes".into()), app_id: Some("com.notes".into()), source: None, formats: vec![] }
 }
 fn texts(h: &History, q: &str) -> Vec<String> {
     h.query(&Query { text: q.into(), ..Default::default() }).into_iter().map(|c| c.text.clone()).collect()
@@ -95,7 +95,7 @@ fn a_record_moved_to_another_id_does_not_open() {
 fn search_needs_every_word_in_text_or_app() {
     let mut b = new();
     b.h.add(cap("Launch checklist"), NOW).unwrap();
-    b.h.add(cap("Lunch menu"), NOW + 1).unwrap();
+    b.h.add(cap("Dinner menu"), NOW + 1).unwrap();
     assert_eq!(texts(&b.h, "LAUNCH notes"), ["Launch checklist"]);
     assert_eq!(texts(&b.h, "launch menu"), Vec::<String>::new());
 }
@@ -355,7 +355,7 @@ fn blank_edits_and_edits_of_other_kinds_are_refused() {
 fn the_image_filter_also_finds_image_files() {
     let mut b = new();
     for f in ["/a/Beach.JPG", "/a/notes.md"] {
-        b.h.add(Captured { payload: Payload { files: vec![f.into()], ..Default::default() }, app: None, app_id: None }, NOW).unwrap();
+        b.h.add(Captured { payload: Payload { files: vec![f.into()], ..Default::default() }, app: None, app_id: None, source: None, formats: vec![] }, NOW).unwrap();
     }
     let names = |k| b.h.query(&Query { kind: Some(k), ..Default::default() }).iter().map(|m| m.files[0].clone()).collect::<Vec<_>>();
     assert_eq!(names(Kind::Image), ["/a/Beach.JPG"]);
@@ -373,4 +373,49 @@ fn an_old_unlimited_history_becomes_the_largest_limit() {
     let mut v = serde_json::to_value(Settings::default()).unwrap();
     v["max"] = serde_json::Value::Null;
     assert_eq!(serde_json::from_value::<Settings>(v).unwrap().max, 100_000);
+}
+
+#[test]
+fn everything_copied_in_1password_is_masked() {
+    for app in ["com.1password.1password", "com.agilebits.onepassword7", "1Password.exe"] {
+        let mut b = new();
+        b.h.add(Captured { app_id: Some(app.into()), ..cap("correct horse") }, NOW).unwrap();
+        let m = b.h.query(&Query::default())[0].clone();
+        assert_eq!((m.secret.as_deref(), m.text.as_str()), (Some("1Password"), ""), "{app}");
+        assert_eq!(b.h.payload(m.id).unwrap().text.as_deref(), Some("correct horse"));
+    }
+}
+
+#[test]
+fn copies_from_the_1password_extension_are_masked_but_web_pages_are_not() {
+    let mut b = new();
+    let from = |source: &str, text: &str| Captured { source: Some(source.into()), ..cap(text) };
+    b.h.add(from("chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/popup/index.html", "hunter2"), NOW).unwrap();
+    b.h.add(from("https://example.com/aeblfdkhhhdcdjpifhhbdiojplfjncoa", "hello"), NOW + 1).unwrap();
+    let secrets: Vec<_> = b.h.query(&Query::default()).iter().map(|m| m.secret.clone()).collect();
+    assert_eq!(secrets, [None, Some("1Password".to_string())]);
+}
+
+#[test]
+fn a_clip_tagged_by_1password_is_masked_whatever_app_is_in_front() {
+    let mut b = new();
+    b.h.add(Captured { formats: vec!["com.agilebits.onepassword".into()], ..cap("hunter2") }, NOW).unwrap();
+    assert_eq!(b.h.query(&Query::default())[0].secret.as_deref(), Some("1Password"));
+}
+
+#[test]
+fn secrets_are_deleted_after_the_chosen_time() {
+    use Secrets::*;
+    for (secrets, minutes) in [(One, 1), (Two, 2), (Three, 3), (Five, 5), (Minutes, 10), (Hour, 60), (Custom, 25)] {
+        let s = Settings { secrets, secrets_minutes: 25, ..Default::default() };
+        assert_eq!(s.secret_lifetime(), Some(minutes * MIN), "{secrets:?}");
+    }
+    assert_eq!(Settings { secrets: Never, ..Default::default() }.secret_lifetime(), None);
+}
+
+#[test]
+fn a_custom_secret_time_is_from_one_minute_to_a_day() {
+    let with = |secrets_minutes| Settings { secrets: Secrets::Custom, secrets_minutes, ..Default::default() }.check().is_ok();
+    assert!(with(1) && with(1440));
+    assert!(!with(0) && !with(1441));
 }

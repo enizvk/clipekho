@@ -31,6 +31,13 @@ beforeEach(async () => {
 });
 afterEach(() => act(() => root.unmount()));
 
+describe('shortcut hints', () => {
+  it('never cover the search field', () => {
+    expect(document.querySelector('.find .hints')).toBeNull();
+    expect(document.querySelector('.shelf > .hints')).not.toBeNull();
+  });
+});
+
 describe('shelf', () => {
   it('starts on the newest clip, not on a pinned one, with search focused', () => {
     expect(document.activeElement).toBe(box());
@@ -68,9 +75,12 @@ describe('shelf', () => {
     const item = [...document.querySelectorAll('.item')].find(e => e.textContent!.includes('Q1 roadmap'))!;
     act(() => { item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
     await settle();
-    expect(menu.map(i => i.text)).toContain('Show in Finder');
+    expect(menu.map(i => i.text)).toContain('Reveal in Finder');
     await act(async () => { await emit('menu', 'reveal'); });
     expect(last('reveal')).toEqual({ id: 7 });
+    expect(menu.map(i => i.text)).toContain('Open with');
+    await act(async () => { await emit('menu', 'with:C:\\Apps\\Code.exe'); });
+    expect(last('open_with')).toEqual({ id: 7, with: 'C:\\Apps\\Code.exe' });
   });
   it('excludes the app of a clip from the menu', async () => {
     await act(async () => { await emit('menu', 'exclude'); });
@@ -184,5 +194,50 @@ describe('motion', () => {
     await type('roadmap');
     expect(moved).toEqual([]);
     delete (globalThis as { matchMedia?: unknown }).matchMedia;
+  });
+});
+
+describe('hidden clips', () => {
+  const item = () => [...document.querySelectorAll('.item')].find(e => e.textContent!.includes('AWS access key'))!;
+  const shown = () => item().querySelector('.masked')?.textContent;
+  const icon = () => item().querySelector('.peek use')?.getAttribute('href');
+  it('show dots under an orange lock, and can be revealed on the item until the panel loses focus', async () => {
+    expect(shown()).toBe('••••••••••••');
+    expect(item().querySelector('.thumb')!.classList.contains('locked')).toBe(true);
+    act(() => item().querySelector<HTMLButtonElement>('button[aria-label="Reveal"]')!.click());
+    await settle();
+    expect([shown(), icon()]).toEqual(['AKIAIOSFODNN7EXAMPLE', '#i-eye-off']);
+    act(() => item().querySelector<HTMLButtonElement>('button[aria-label="Hide"]')!.click());
+    expect([shown(), icon()]).toEqual(['••••••••••••', '#i-eye']);
+    act(() => item().querySelector<HTMLButtonElement>('button[aria-label="Reveal"]')!.click());
+    await settle();
+    act(() => { window.dispatchEvent(new Event('blur')); });
+    expect(shown()).toBe('••••••••••••');
+  });
+});
+
+describe('safe paste and image search', () => {
+  const item = (t: string) => [...document.querySelectorAll('.item')].find(e => e.textContent!.includes(t))!;
+  it('lets you check the safe text in the preview, then paste it', async () => {
+    act(() => item('AWS access key').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show preview"]')!.click());
+    await settle();
+    const view = (n: string) => [...document.querySelectorAll<HTMLButtonElement>('.preview .views button')].find(b => b.textContent === n)!;
+    expect(view('Original').getAttribute('aria-pressed')).toBe('true');
+    act(() => view('Safe').click());
+    expect(document.querySelector('.preview mark')!.textContent).toBe('[API KEY]');
+    expect(document.querySelector('.preview')!.textContent).toContain('Check before you share');
+    await act(async () => { await emit('menu', 'safe'); });
+    expect(last('paste_safe')).toEqual({ id: 6 });
+  });
+  it('shows the matching words under an image and copies its text', async () => {
+    await type('invoice');
+    expect(item('Image 2400').querySelector('small mark')!.textContent).toBe('Invoice');
+    await act(async () => { await emit('menu', 'imagetext'); });
+    expect(last('copy_image_text')).toBeDefined();
+  });
+  it('marks the typed words in a clip', async () => {
+    await type('SHIP');
+    expect(item('Ship it').querySelector('mark')!.textContent).toBe('Ship');
   });
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { api, type Kind, type List, type MenuItem, type Page, type Row, type Settings, type Start } from './api';
-import { Body, Foot, Item } from './Clip';
+import { Body, Foot, Item, Preview } from './Clip';
 import { rowHeight, windowOf } from './format';
 import { ACTIONS, comboOf, holds, keyOf, show } from './keys';
 import { clipMenu, filterMenu, KINDS, optionsMenu } from './menus';
@@ -117,7 +117,12 @@ export function Shelf({ start }: { start: Start }) {
   };
   const restore = () => { setUndo(false); void api.restore().catch(fail); search.current?.focus(); };
   const openMenu = (items: MenuItem[]) => { setHeld(false); void api.menu(items).catch(fail); };
-  const openClipMenu = async (c: Row) => { setSel(c.id); live.current.sel = c.id; openMenu(clipMenu(c, s, lists, await api.target(), os)); };
+  const openClipMenu = async (c: Row) => {
+    setSel(c.id); live.current.sel = c.id;
+    const file = c.kind === 'file', text = !file && c.kind !== 'image';
+    const [target, openers, safe] = await Promise.all([api.target(), file ? api.openers(c.id).catch(() => null) : null, text ? api.safeText(c.id).catch(() => null) : null]);
+    openMenu(clipMenu(c, s, lists, target, os, openers, safe?.count));
+  };
 
   const run = (id: string) => {
     const [what, arg = ''] = id.split(':');
@@ -133,9 +138,10 @@ export function Shelf({ start }: { start: Start }) {
     if (!c) return;
     ({
       paste: () => void api.paste(c.id, arg ? arg === 'plain' : plain).catch(fail), copy: () => void api.copy(c.id, arg ? arg === 'plain' : plain).catch(fail),
-      open: () => void api.openLink(c.id).catch(fail), reveal: () => void api.reveal(c.id).catch(fail), save: () => { if (c.kind !== 'file' && !c.secret) void api.saveFile(c.id).catch(fail); },
+      safe: () => void api.pasteSafe(c.id).catch(fail), imagetext: () => void api.copyImageText(c.id).catch(fail),
+      open: () => void api.openLink(c.id).catch(fail), reveal: () => void api.reveal(c.id).catch(fail), with: () => void api.openWith(c.id, id.slice('with:'.length)).catch(fail), save: () => { if (c.kind !== 'file' && !c.secret) void api.saveFile(c.id).catch(fail); },
       title: () => void api.dialog(`title/${c.id}`), edit: () => { if (c.kind !== 'image' && c.kind !== 'file' && !c.secret) void api.dialog(`edit/${c.id}`); },
-      pin: () => void api.togglePin(c.id).catch(fail), menu: () => void openClipMenu(c), del: () => remove(c), preview: togglePreview,
+      pin: () => void api.togglePin(c.id).catch(fail), menu: () => void openClipMenu(c), del: () => remove(c),
       list: () => void api.setList(c.id, c.list === +arg ? null : +arg).catch(fail), newlist: () => void api.dialog(`list/${c.id}`),
       exclude: () => void save({ exclusions: { ...s.exclusions, apps: [...s.exclusions.apps.filter(a => a.id !== c.appId), { id: c.appId!, name: c.app ?? c.appId!, on: true }] } }),
     } as Record<string, () => void>)[what!]?.();
@@ -211,17 +217,14 @@ export function Shelf({ start }: { start: Start }) {
     };
     return cards
       ? <div key={c.id} className={`card ${on && wide ? 'wide' : ''} ${extra}`} {...props}><Body c={c} os={os} full={on && wide} icons={s} /><Foot icons={s} c={c} os={os} n={num} list={list} now={now} /></div>
-      : <div key={c.id} className={`item ${extra}`} {...props}><Item icons={s} c={c} os={os} n={num} list={list} now={now} /></div>;
+      : <div key={c.id} className={`item ${extra}`} {...props}><Item icons={s} find={text} c={c} os={os} n={num} list={list} now={now} /></div>;
   });
 
   const top = s.pinsAt === 'top';
   return <section className={`shelf ${entering ? 'entering' : ''} ${held ? 'mod' : ''}`} style={vars({ '--more': `${s.fontSize - BASE}px`, '--row': `${rowHeight(s.fontSize, s.dense)}px` })} data-open="true" data-pins={s.pinsAt} data-line={s.pinLine} data-style={s.style} data-dense={s.dense} data-preview={previewing} data-tabs={lists.length > 0} aria-label="Clipboard history">
     <div className="bar" onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('button, .find')) { e.preventDefault(); void api.drag(); } }}>
-      <div className={undo ? 'find undo' : 'find'}>
+      <div className="find">
         <label className="search"><Ico n="search" /><input ref={search} value={text} onChange={e => setText(e.target.value)} placeholder="Search" aria-label="Search clips" autoComplete="off" spellCheck={false} autoFocus /><span className="tip">Hold {show(s.quickKey, os)} for shortcuts</span></label>
-        <div className={`hints ${undo || held ? 'show' : ''}`}>
-          {undo ? <><span>Clip deleted</span><button onClick={restore}>Undo</button></> : hints.filter(([k]) => k).map(([k, t]) => <span key={t}><kbd>{show(k, os)}</kbd>{t}</span>)}
-        </div>
       </div>
       {lists.length > 0 && <Tabs font={s.fontSize} lists={lists} list={list} pick={id => { setList(id); search.current?.focus(); }} onMenu={l => openMenu([{ id: `droplist:${l.id}`, text: `Delete list "${l.name}"` }])} />}
       <div className="tools">
@@ -238,7 +241,10 @@ export function Shelf({ start }: { start: Start }) {
         <Track box={track} label="History" s={s} rows={page.clips} sel={current?.id} wide={wide} render={nodes} from={top ? page.pins.length : 0} onEnd={() => void loadMore()}
           empty={!view.length && <div className="none"><b>{text || kind ? 'No matching clips' : 'Nothing here yet'}</b>{text || kind ? 'Try fewer letters, or clear the type filter.' : list ? 'Right-click a clip to add it to this list.' : 'Copy something and it shows up here.'}</div>} />
       </div>
-      {!cards && <div className="preview">{showPane && current && <div className="shown" key={current.id}><Body c={current} os={os} full icons={s} /><Foot icons={s} c={current} os={os} list={lists.find(l => l.id === current.list)} now={now} full /></div>}</div>}
+      {!cards && <div className="preview">{showPane && current && <div className="shown" key={current.id}><Preview c={current} os={os} icons={s} /><Foot icons={s} c={current} os={os} list={lists.find(l => l.id === current.list)} now={now} full /></div>}</div>}
+    </div>
+    <div className={`hints ${undo || held ? 'show' : ''}`}>
+      {undo ? <><span>Clip deleted</span><button onClick={restore}>Undo</button></> : hints.filter(([k]) => k).map(([k, t]) => <span key={t}><kbd>{show(k, os)}</kbd>{t}</span>)}
     </div>
     <Grips cards={cards} />
     {error && <div className="error" role="alert">{error}</div>}

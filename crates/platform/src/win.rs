@@ -3,7 +3,11 @@ use std::ptr;
 use std::thread::sleep;
 use std::time::Duration;
 
+use windows::Graphics::Imaging::BitmapDecoder;
+use windows::Media::Ocr::OcrEngine;
+use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::*;
+use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
 use windows::Win32::Security::Credentials::*;
 use windows::Win32::System::DataExchange::*;
@@ -11,11 +15,14 @@ use windows::Win32::System::Memory::*;
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::Shell::{DROPFILES, DragQueryFileW, HDROP};
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{
+    ASSOC_FILTER_RECOMMENDED, ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW, DROPFILES, DragQueryFileW, HDROP, SHAssocEnumHandlers,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, PWSTR};
 
-use crate::{App, Content, Info, html};
+use crate::{App, AppFile, Content, Info, html};
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 fn format(name: &str) -> u32 { unsafe { RegisterClipboardFormatW(PCWSTR(wide(name).as_ptr())) } }
@@ -188,6 +195,66 @@ pub fn running_apps() -> Vec<App> {
     all.sort_by_key(|a| a.name.to_lowercase());
     all.dedup_by(|a, b| a.id == b.id);
     all
+}
+
+/// Reads the text in a picture, on this computer only. None means text can't be read here at all.
+pub fn read_text(image: &[u8]) -> Option<String> {
+    // Fails harmlessly when this thread is already set up
+    let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+    // Missing when none of the user's languages has text recognition installed
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
+    let read = || -> windows::core::Result<String> {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream)?;
+        writer.WriteBytes(image)?;
+        writer.StoreAsync()?.join()?;
+        writer.DetachStream()?;
+        stream.Seek(0)?;
+        let picture = BitmapDecoder::CreateAsync(&stream)?.join()?;
+        let max = OcrEngine::MaxImageDimension()?;
+        if picture.PixelWidth()? > max || picture.PixelHeight()? > max { return Ok(String::new()); }
+        let result = engine.RecognizeAsync(&picture.GetSoftwareBitmapAsync()?.join()?)?.join()?;
+        let lines: Vec<String> = result.Lines()?.into_iter().filter_map(|l| l.Text().ok()).map(|t| t.to_string_lossy()).collect();
+        Ok(lines.join("\n"))
+    };
+    Some(read().unwrap_or_default())
+}
+
+/// Windows owns the text until it is freed
+unsafe fn taken(p: PWSTR) -> Option<String> {
+    let s = unsafe { p.to_string() }.ok();
+    unsafe { CoTaskMemFree(Some(p.0 as *const c_void)) };
+    s
+}
+
+/// The default app for a file, and every app Windows suggests for it, as (path, name)
+pub fn openers(file: &str) -> (Option<AppFile>, Vec<AppFile>) {
+    let Some(ext) = std::path::Path::new(file).extension() else { return (None, vec![]) };
+    let ext = wide(&format!(".{}", ext.to_string_lossy()));
+    let ext = PCWSTR(ext.as_ptr());
+    let mut all: Vec<AppFile> = vec![];
+    let mut exe = [0u16; 1024];
+    let mut len = exe.len() as u32;
+    unsafe {
+        if let Ok(list) = SHAssocEnumHandlers(ext, ASSOC_FILTER_RECOMMENDED) {
+            loop {
+                let mut one = [None];
+                if list.Next(&mut one, None).is_err() { break; }
+                let [Some(h)] = one else { break };
+                let (Some(path), Some(name)) = (h.GetName().ok().and_then(|p| taken(p)), h.GetUIName().ok().and_then(|p| taken(p))) else { continue };
+                // Store apps and old viewers have no program file to start
+                if path.to_lowercase().ends_with(".exe") && std::path::Path::new(&path).is_file() { all.push((path, name)); }
+            }
+        }
+        let _ = AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, ext, PCWSTR::null(), Some(PWSTR(exe.as_mut_ptr())), &mut len);
+    }
+    let exe = String::from_utf16_lossy(exe.split(|c| *c == 0).next().unwrap_or_default());
+    let default = all.iter().position(|(p, _)| p.eq_ignore_ascii_case(&exe)).map(|i| all.remove(i));
+    (default, all)
+}
+
+pub fn open_with(app: &str, files: &[String]) -> Result<(), String> {
+    std::process::Command::new(app).args(files).spawn().map(drop).map_err(|e| e.to_string())
 }
 
 pub fn activate(app: &App) -> bool { unsafe { SetForegroundWindow(HWND(app.target as *mut c_void)) }.as_bool() }

@@ -6,18 +6,19 @@ import type { MenuItem, Range, Row, Settings, Start } from '../api';
 
 const NOW = Date.now(), MIN = 60_000;
 export const defaults: Settings = {
-  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new',
+  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new', fuzzy: true,
   direct: true, pasteAs: 'original', interval: 250, login: false, tray: true, paused: false, keys: { open: 'mod+shift+v', reset: 'mod+r' }, quickKey: 'mod', formatKey: 'shift',
-  keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', updates: 'auto',
+  keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', secretsMinutes: 10, formats: {}, updates: 'auto',
   exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: false }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 50 } },
 };
 const row = (id: number, age: number, r: Partial<Row>): Row => ({
-  id, kind: 'text', text: '', title: null, secret: null, app: 'Notes', appId: 'com.apple.Notes', at: NOW - age * MIN, expires: null, pinned: false, list: null, files: [], size: 120, width: 0, height: 0, rich: false, code: false, ...r,
+  id, kind: 'text', text: '', title: null, secret: null, app: 'Notes', appId: 'com.apple.Notes', at: NOW - age * MIN, expires: null, pinned: false, list: null, files: [], size: 120, width: 0, height: 0, rich: false, code: false, hasText: false, hit: null, ...r,
 });
+const IMAGE: [string, string, string] = ['…due Friday. ', 'Invoice', ' number 1042, total 310.00'];
 export const sample = (): Row[] => [
   row(1, 0, { text: 'Ship it on Thursday', app: 'Slack' }),
   row(2, 2, { kind: 'link', text: 'https://v2.tauri.app/learn/window-customization/', app: 'Safari' }),
-  row(3, 6, { kind: 'image', width: 2400, height: 1600, app: 'Preview' }),
+  row(3, 6, { kind: 'image', width: 2400, height: 1600, app: 'Preview', hasText: true }),
   row(4, 11, { kind: 'color', text: '#FF6650', app: 'Figma', list: 2 }),
   row(5, 18, { code: true, text: 'export function debounce(fn, ms) {\n  let timer;\n  return () => {};\n}', app: 'Code', list: 1 }),
   row(6, 2, { secret: 'AWS access key', expires: NOW + 8 * MIN, app: 'Terminal' }),
@@ -40,7 +41,10 @@ export const setNewer = (v: typeof newer) => { newer = v; };
 
 let canPaste = true;
 export const setCanPaste = (v: boolean) => { canPaste = v; };
+let doomed: number | null = null;
+export const setDoomed = (v: typeof doomed) => { doomed = v; };
 export function install(os: Start['os'] = 'mac') {
+  doomed = null;
   canPaste = true;
   let clips = sample(), settings = structuredClone(defaults), deleted: Row | null = null;
   calls.length = 0;
@@ -52,16 +56,19 @@ export function install(os: Start['os'] = 'mac') {
     const a = (raw ?? {}) as Record<string, any>;
     calls.push({ cmd, args: a });
     switch (cmd) {
-      case 'start': return { settings, defaults, lists, os, version: '0.1.2', accent: null, canPaste, damaged: 0 } satisfies Start;
+      case 'start': return { settings, defaults, lists, os, version: '1.0.0', accent: null, canPaste, damaged: 0 } satisfies Start;
       case 'query': {
         const words = a.query.text.toLowerCase().split(/\s+/).filter(Boolean);
-        const hits = clips.filter(c => (a.query.list === null || c.list === a.query.list) && (!a.query.kind || c.kind === a.query.kind || (a.query.kind === 'image' && c.files.some(isPicture))) && words.every((w: string) => `${c.title} ${c.secret} ${c.text} ${c.app}`.toLowerCase().includes(w)));
+        const hits = clips.filter(c => (a.query.list === null || c.list === a.query.list) && (!a.query.kind || c.kind === a.query.kind || (a.query.kind === 'image' && c.files.some(isPicture))) && words.every((w: string) => `${c.title} ${c.secret} ${c.text} ${c.app} ${c.hasText ? IMAGE.join('') : ''}`.toLowerCase().includes(w)));
+        for (const c of hits) c.hit = c.hasText && a.query.text ? IMAGE : null;
         const rest = hits.filter(c => !c.pinned);
         return { pins: hits.filter(c => c.pinned), clips: rest.slice(a.offset, a.offset + a.limit), total: rest.length };
       }
       case 'full_text': case 'edit_source': return clips.find(c => c.id === a.id)?.text || 'AKIAIOSFODNN7EXAMPLE';
       case 'file_look': { const f = clips.find(c => c.id === a.id)?.files[0] ?? ''; return /\.jpg$/.test(f) ? { kind: 'image', text: null } : /\.(md|cs)$/.test(f) ? { kind: 'text', text: '# Hello\n\nSome notes.' } : { kind: 'other', text: null }; }
       case 'target': return 'Notes';
+      case 'safe_text': { const c = clips.find(c => c.id === a.id)!; return c.secret ? { text: 'AWS_ACCESS_KEY_ID=[API KEY]', count: 1 } : { text: c.text, count: 0 }; }
+      case 'openers': { const app = (name: string) => ({ path: `/Applications/${name}.app`, name }); return { last: app('Preview'), default: app('Preview'), others: [app('Google Chrome'), app('Visual Studio Code')] }; }
       case 'lists': return lists;
       case 'toggle_pin': return edit(a.id, c => { c.pinned = !c.pinned; });
       case 'set_list': return edit(a.id, c => { c.list = a.list; });
@@ -72,7 +79,7 @@ export function install(os: Start['os'] = 'mac') {
       case 'remove_list': lists = lists.filter(l => l.id !== a.id); void emit('clips'); return;
       case 'would_clear': return a.ranges.map((r: Range) => inside(r).length);
       case 'clear': { const gone = inside(a.range); clips = clips.filter(c => !gone.includes(c)); void emit('clips'); return; }
-      case 'would_trim': { const n = clips.filter(c => !c.pinned && !c.list).length; return a.settings.max < n ? n - a.settings.max : 0; }
+      case 'would_trim': { if (doomed !== null) return doomed; const n = clips.filter(c => !c.pinned && !c.list).length; return a.settings.max < n ? n - a.settings.max : 0; }
       case 'set_settings': settings = a.settings; void emit('settings', settings); return 0;
       case 'tidy_pattern': if (/^[*?.\s]*$/.test(a.pattern)) throw 'This matches everything. Make it more specific.'; return /[*.]/.test(a.pattern) ? a.pattern.trim() : `*.${a.pattern.trim()}`;
       case 'which_pattern': return a.patterns.find((p: string) => a.name.toLowerCase().endsWith(p.toLowerCase().replace('*', ''))) ?? null;

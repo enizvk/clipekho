@@ -4,9 +4,9 @@
 
 # Clipekho
 
-**Your clipboard history, encrypted and kept on your own computer.**
+**A private clipboard history. Encrypted, and it never leaves your computer.**
 
-macOS and Windows · free and open source
+macOS and Windows · no account, no tracking · free and open source
 
 <br>
 
@@ -14,19 +14,43 @@ macOS and Windows · free and open source
 
 </div>
 
+## Private by default
+
+- **Your clips stay on your computer.** There is no account, no sync, no tracking and no ads.
+- **Every clip is encrypted** with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
+- **Secrets are hidden for you.** Common keys, tokens and card numbers are masked, then deleted after 10 minutes unless you change that.
+- **Password managers are respected.** Clips they mark as private are skipped, or for some of them saved masked.
+- **Text in images is read on your computer** by macOS or Windows. Known secrets are left out before it is stored.
+- **One network use:** checking GitHub for updates and downloading them. You can set it to run only when you ask.
+- **Open source,** so you can check all of this yourself.
+
+What it can't do: it does not protect against malware running as your user, and nobody has audited it. Only known secret formats are detected. See [SECURITY.md](SECURITY.md) to report a problem.
+
 ## Features
+
+**Privacy controls**
+- Choose for each kind of secret: save it, mask it, or never save it
+- Turn on more formats, such as passwords in links, request headers and service tokens
+- Pick how long hidden clips are kept, from 1 minute to 1 day, or never save them
+- Reveal a hidden clip only when you click, and hide it again when you leave the window
+- Paste safely: known secrets are replaced with labels such as `[API KEY]`, and you can check the text first
+- Never save from chosen apps, file patterns, types, text, patterns or clipboard formats
+- Skip private, temporary, blank, very short or very large clips
+- Pause capture, or empty the system clipboard
 
 **History**
 - Text, links, colors, images and files
-- Search every word you type, and filter by type
+- Search that forgives typos, and filters by type
+- Find screenshots and image files by the text in them, and copy that text
 - Pin clips, or sort them into your own lists
 - Add a title, edit the text, save a clip to a file, and undo a delete
+- Keep history by age and by count, or clear a date range
 
-**Pasting**
+**Pasting and files**
 - Paste straight into the app you were using, or only copy
-- Original or plain text
+- Original or plain text, also for the newest clip from any app
 - Quick paste: hold a key and press 1 to 9
-- Paste the newest clip as plain text from any app
+- Open copied files with any app, or reveal them in Finder or Explorer
 
 **Looks**
 - List or card layout, with a condensed option
@@ -36,27 +60,12 @@ macOS and Windows · free and open source
 - Adjustable font size, interface size and panel size
 - Smooth motion that respects the reduce-motion setting
 
-**Window**
-- Opens at the screen center, top, bottom, near the cursor or where you left it
+**Window and settings**
+- Opens where you left it, near the cursor, or at the screen center, top or bottom
 - Keep it on top, or let it close when you click elsewhere
 - Recordable shortcuts, a menu bar or taskbar icon, and start at login
-
-**Control**
-- Never save from chosen apps, file patterns, types, text, patterns or clipboard formats
-- Skip private, temporary, blank, very short or very large clips
-- Keep history by age and by count, or clear a date range
-- Pause capture, or empty the system clipboard
-- Export and import settings
+- Export and import settings, without your clips
 - Signed updates from GitHub releases, automatic unless you turn that off
-
-## Privacy
-
-- The only network use is the update check against GitHub. No account, sync or telemetry.
-- Every record is encrypted with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
-- Clips that password managers mark private are skipped.
-- Detected keys, tokens and card numbers are masked, then deleted after 10 minutes by default.
-
-It does not protect against malware running as your user, and nobody has audited it. See [SECURITY.md](SECURITY.md) to report a problem.
 
 ## Install
 
@@ -92,7 +101,7 @@ Bug reports, ideas and pull requests are welcome.
 
 ## Releasing
 
-Set the same version in `src-tauri/tauri.conf.json` and `Cargo.toml`, then push a `v` tag such as `v0.1.0`. The release workflow builds macOS and Windows and creates a draft release. Publish the draft to offer the update.
+Set the same version in `src-tauri/tauri.conf.json` and `Cargo.toml`, then push a `v` tag such as `v1.0.0`. The release workflow builds macOS and Windows and creates a draft release. Publish the draft to offer the update.
 
 It needs the update signing key in the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
 

@@ -12,7 +12,7 @@ const APP: &str = "Clipekho";
 const OLD_APPS: [&str; 2] = ["ekClipboard", "Ekho"];
 const VERSION: u64 = 1;
 /// These describe this computer or this moment, so they never travel
-const LOCAL: [&str; 7] = ["lastList", "lastCards", "cardsWidth", "listWidth", "previewWidth", "listHeight", "paused"];
+const LOCAL: [&str; 8] = ["lastList", "lastCards", "cardsWidth", "listWidth", "previewWidth", "listHeight", "paused", "openWith"];
 
 pub fn export(s: &Settings) -> Vec<u8> {
     let mut v = serde_json::to_value(s).expect("settings are plain data");

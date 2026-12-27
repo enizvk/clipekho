@@ -13,7 +13,9 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString, NSURL};
 
-use crate::{App, Content, Info};
+use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
+
+use crate::{App, AppFile, Content, Info, app_file};
 
 const TEXT: &str = "public.utf8-plain-text";
 const HTML: &str = "public.html";
@@ -52,7 +54,7 @@ impl Board {
         }).unwrap_or_default();
         if !files.is_empty() { return Content { files, ..Default::default() }; }
         let text = self.string(TEXT).filter(|t| !t.is_empty());
-        if text.is_some() { return Content { text, html: self.string(HTML), rtf: self.data(RTF), ..Default::default() }; }
+        if text.is_some() { return Content { text, html: self.string(HTML), rtf: self.data(RTF), source: self.string("org.chromium.source-url"), ..Default::default() }; }
         Content { image: self.data(PNG).or_else(|| self.data(TIFF)), ..Default::default() }
     }
 
@@ -89,6 +91,34 @@ pub fn running_apps() -> Vec<App> {
     all.sort_by_key(|a| a.name.to_lowercase());
     all.dedup_by(|a, b| a.id == b.id);
     all
+}
+
+/// Reads the text in a picture, on this computer only. None means text can't be read here at all.
+pub fn read_text(image: &[u8]) -> Option<String> {
+    objc2::rc::autoreleasepool(|_| {
+        let ask = VNRecognizeTextRequest::new();
+        ask.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+        ask.setAutomaticallyDetectsLanguage(true);
+        let handler = VNImageRequestHandler::initWithData_options(VNImageRequestHandler::alloc(), &NSData::with_bytes(image), &NSDictionary::new());
+        let request: &VNRequest = &ask;
+        // A picture that can't be read has no text
+        if handler.performRequests_error(&NSArray::from_slice(&[request])).is_err() { return Some(String::new()); }
+        let lines: Vec<String> = ask.results().iter().flat_map(|all| all.iter())
+            .filter_map(|line| line.topCandidates(1).firstObject().map(|best| best.string().to_string())).collect();
+        Some(lines.join("\n"))
+    })
+}
+
+/// The default app for a file, and every app that can open it, as (path, name)
+pub fn openers(file: &str) -> (Option<AppFile>, Vec<AppFile>) {
+    let (ws, url) = (NSWorkspace::sharedWorkspace(), NSURL::fileURLWithPath(&NSString::from_str(file)));
+    let app = |u: &NSURL| u.path().and_then(|p| app_file(&p.to_string()));
+    (ws.URLForApplicationToOpenURL(&url).and_then(|u| app(&u)), ws.URLsForApplicationsToOpenURL(&url).iter().filter_map(|u| app(&u)).collect())
+}
+
+pub fn open_with(app: &str, files: &[String]) -> Result<(), String> {
+    let done = std::process::Command::new("/usr/bin/open").arg("-a").arg(app).args(files).output().map_err(|e| e.to_string())?;
+    if done.status.success() { Ok(()) } else { Err("The app did not open the file.".into()) }
 }
 
 pub fn activate(app: &App) -> bool {
@@ -186,6 +216,25 @@ mod tests {
         let files = vec!["/tmp/a b%20c.txt".to_string(), "/tmp/e\u{301}.png".into()];
         b.write(&Content { files: files.clone(), ..Default::default() });
         assert_eq!(b.read().files, files);
+    }
+
+    #[test]
+    fn a_text_file_can_be_opened_with_textedit() {
+        let (default, all) = openers(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+        assert!(default.is_some());
+        assert!(all.iter().any(|(path, name)| name == "TextEdit" && path.ends_with("/TextEdit.app")), "{all:?}");
+    }
+
+    #[test]
+    fn text_in_a_picture_is_read() {
+        let text = read_text(include_bytes!("../tests/invoice.png")).unwrap();
+        assert!(text.contains("Invoice number 1042") && text.contains("Friday"), "{text}");
+        assert_eq!(read_text(b"not a picture").as_deref(), Some(""));
+    }
+
+    #[test]
+    fn a_missing_app_is_an_error() {
+        assert!(open_with("/Applications/No such app.app", &[concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into()]).is_err());
     }
 
     #[test]

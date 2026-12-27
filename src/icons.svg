@@ -18,5 +18,12 @@
   <symbol id="i-update" viewBox="0 0 16 16"><path d="M13.500 8A5.500 5.500 0 1 1 11.600 3.800M13.500 2v3h-3"/></symbol>
   <symbol id="i-keys" viewBox="0 0 16 16"><path d="M6 6h4v4H6zM6 6V4.200A1.800 1.800 0 1 0 4.200 6H6M10 6h1.800A1.800 1.800 0 1 0 10 4.200V6M10 10v1.800a1.800 1.800 0 1 0 1.800-1.800H10M6 10H4.200A1.800 1.800 0 1 0 6 11.800V10"/></symbol>
   <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
-  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.500V8l2.500 1.500"/></symbol>
+<symbol id="i-card" viewBox="0 0 16 16"><rect x="2" y="3.500" width="12" height="9" rx="2"/><path d="M2 6.500h12M4.500 10h2"/></symbol>
+<symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="11" r="3"/><path d="M7.200 8.800 13 3M10.500 5.500l2 2"/></symbol>
+<symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c4 4 4 8 0 12M8 2c-4 4-4 8 0 12"/></symbol>
+<symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500l.5 8.500h6l.5-8.500"/></symbol>
+<symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
 </svg>

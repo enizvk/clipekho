@@ -10,25 +10,43 @@ use tauri::AppHandle;
 use crate::state::{board, clips_changed, now, shared};
 use crate::{panel, windows};
 
-/// Puts a clip on the clipboard and marks it as used.
-pub fn copy(app: &AppHandle, id: i64, plain: bool) -> Result<(), String> {
+#[derive(Clone, Copy, PartialEq)]
+pub enum Form { Original, Plain, /* secrets replaced */ Safe }
+impl From<bool> for Form { fn from(plain: bool) -> Self { if plain { Self::Plain } else { Self::Original } } }
+
+fn put(app: &AppHandle, id: i64, c: &Content) -> Result<(), String> {
     let s = shared(app);
-    let (p, private) = {
-        let h = s.history();
-        (h.payload(id).map_err(|e| e.to_string())?, h.get(id).map_err(|e| e.to_string())?.secret.is_some())
-    };
-    if let Some(f) = p.files.iter().find(|f| !std::path::Path::new(f).exists()) { return Err(format!("This file no longer exists: {f}")); }
-    let mut c = Content { text: p.text, html: p.html, rtf: p.rtf, image: p.image, bmp: None, files: p.files, private };
-    if plain { (c.html, c.rtf) = (None, None); }
-    if cfg!(windows) { c.bmp = c.image.as_deref().and_then(to_bmp); }
-    s.own.store(board().write(&c), Relaxed);
+    s.own.store(board().write(c), Relaxed);
     s.history().touch(id, now()).map_err(|e| e.to_string())?;
     clips_changed(app);
     Ok(())
 }
 
-pub fn paste(app: &AppHandle, id: i64, plain: bool) -> Result<(), String> {
-    copy(app, id, plain)?;
+pub fn copy_image_text(app: &AppHandle, id: i64) -> Result<(), String> {
+    let text = shared(app).history().get(id).map_err(|e| e.to_string())?.image_text.clone().filter(|t| !t.is_empty());
+    put(app, id, &Content { text: Some(text.ok_or("No text was found in this image.")?), ..Default::default() })
+}
+
+/// Puts a clip on the clipboard and marks it as used.
+pub fn copy(app: &AppHandle, id: i64, form: Form) -> Result<(), String> {
+    let s = shared(app);
+    if form == Form::Safe {
+        let (text, _) = s.history().safe_text(id).map_err(|e| e.to_string())?;
+        return put(app, id, &Content { text: Some(text), ..Default::default() });
+    }
+    let (p, private) = {
+        let h = s.history();
+        (h.payload(id).map_err(|e| e.to_string())?, h.get(id).map_err(|e| e.to_string())?.secret.is_some())
+    };
+    if let Some(f) = p.files.iter().find(|f| !std::path::Path::new(f).exists()) { return Err(format!("This file no longer exists: {f}")); }
+    let mut c = Content { text: p.text, html: p.html, rtf: p.rtf, image: p.image, bmp: None, files: p.files, private, source: None };
+    if form == Form::Plain { (c.html, c.rtf) = (None, None); }
+    if cfg!(windows) { c.bmp = c.image.as_deref().and_then(to_bmp); }
+    put(app, id, &c)
+}
+
+pub fn paste(app: &AppHandle, id: i64, form: Form) -> Result<(), String> {
+    copy(app, id, form)?;
     let s = shared(app);
     let settings = s.settings();
     let target = s.target.lock().ok().and_then(|t| t.clone());
@@ -65,7 +83,7 @@ fn front(app: &AppHandle) -> Option<os::App> {
 pub fn newest_plain(app: &AppHandle) {
     let id = shared(app).history().newest().map(|m| m.id);
     let Some(id) = id else { return windows::toast(app, "Nothing to paste yet") };
-    if let Err(e) = copy(app, id, true) { return windows::toast(app, &e); }
+    if let Err(e) = copy(app, id, Form::Plain) { return windows::toast(app, &e); }
     if !os::can_paste(false) {
         os::can_paste(true);
         return windows::toast(app, "Copied. Allow Accessibility access to paste directly.");

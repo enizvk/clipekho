@@ -10,6 +10,13 @@ mod win;
 #[cfg(windows)]
 pub use win::*;
 
+/// Path and name of an installed app
+pub type AppFile = (String, String);
+
+pub fn app_file(path: &str) -> Option<AppFile> {
+    Some((path.into(), std::path::Path::new(path).file_stem()?.to_string_lossy().into_owned()))
+}
+
 /// What the clipboard says about itself, without its content.
 #[derive(Debug, Clone, Default)]
 pub struct Info {
@@ -33,6 +40,8 @@ pub struct Content {
     pub files: Vec<String>,
     /// Tells other clipboard managers to skip it
     pub private: bool,
+    /// The page a browser says the text came from
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

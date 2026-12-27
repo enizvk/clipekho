@@ -1,0 +1,19 @@
+{
+  "api_key": [["AWS_ACCESS_KEY_ID=", ["AKIAIOSF", "ODNN7EXAMPLE"], ""]],
+  "private_key": [["", ["-----BEGIN ", "PRIVATE KEY-----"], " …"]],
+  "card": [["Card: ", ["4242 4242 ", "4242 4242"], ""]],
+  "auth_header": [["curl -H \"Authorization: Bearer ", ["abc123", "def456ghi789"], "\" https://api.example.com"]],
+  "bearer": [["Bearer ", ["9f8e7d6c5b4a3928", "1706f5e4d3c2b1a0"], ""]],
+  "api_header": [["x-api-key: ", ["9f8e7d6c", "5b4a3928"], ""]],
+  "cookie": [["Cookie: session=", ["9f8e7d6c", "5b4a3928"], "; theme=dark"]],
+  "link_password": [["postgres://admin:", ["s3cret", "Passw0rd"], "@db.example.com:5432/app"]],
+  "connection": [["Server=db;User Id=sa;Password=", ["s3cret", "Passw0rd"], ";"]],
+  "curl_user": [["curl -u admin:", ["s3cret", "Passw0rd"], " https://example.com"]],
+  "assignment": [["DB_PASSWORD=", ["s3cret", "Passw0rd"], ""]],
+  "gitlab": [["", ["glpat-", "a1b2c3d4e5a1b2c3d4e5"], ""]],
+  "package": [["//registry.npmjs.org/:_authToken=", ["npm_", "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3"], ""]],
+  "cloud": [["DATABRICKS_TOKEN=", ["dapi", "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1"], ""]],
+  "messaging": [["SHOPIFY_TOKEN=", ["shpat_", "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1"], ""]],
+  "work_tools": [["LINEAR_API_KEY=", ["lin_api_", "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5"], ""]],
+  "key_files": [["Secret Key: ", ["A3-ABC123-ABCDEF-", "GHIJK-LMNOP-QRSTU-VWXYZ"], ""]]
+}

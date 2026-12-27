@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api } from './api';
 import { emit } from '@tauri-apps/api/event';
-import { calls, defaults, install, setCanPaste, setImport, setNewer } from './dev/mock';
+import { calls, defaults, install, setCanPaste, setDoomed, setImport, setNewer } from './dev/mock';
 import { SettingsWindow } from './Settings';
 
 let root: Root;
@@ -98,7 +98,7 @@ describe('maximum clips', () => {
 describe('about page', () => {
   it('names the author, the license and the version', async () => {
     await click('About');
-    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.2']) expect(document.body.textContent).toContain(t);
+    for (const t of ['Eniz Karadzha', 'never sends your clips anywhere', 'GPL-3.0', 'Version 1.0.0']) expect(document.body.textContent).toContain(t);
   });
   it('opens its links by name, so the page can not send its own address', async () => {
     await click('About');
@@ -141,5 +141,147 @@ describe('opening a page from the menu bar', () => {
     await act(() => emit('settings-page', 'Nope'));
     await settle();
     expect(title()).toBe('About');
+  });
+});
+
+describe('deleting passwords', () => {
+  const pick = () => document.querySelector<HTMLSelectElement>('select[aria-label="Secrets"]')!;
+  const choose = async (v: string) => { act(() => { pick().value = v; pick().dispatchEvent(new Event('change', { bubbles: true })); }); await settle(); };
+  const last = () => saved().at(-1)!.args.settings as typeof defaults;
+  const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Minutes"]')!;
+  const type = (v: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), v);
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  it('offers short times and a custom one', async () => {
+    await click('Privacy');
+    expect([...pick().options].map(o => o.value)).toEqual(['one', 'two', 'three', 'five', 'minutes', 'hour', 'custom', 'never']);
+  });
+  it('starts custom at the current time and saves only when you leave the field', async () => {
+    await click('Privacy');
+    await choose('custom');
+    expect([last().secrets, last().secretsMinutes, field().value]).toEqual(['custom', 10, '10']);
+    const before = saved().length;
+    type('3'); type('30');
+    expect(saved()).toHaveLength(before);
+    act(() => { field().dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+    await settle();
+    expect(last().secretsMinutes).toBe(30);
+  });
+});
+
+describe('exclusions', () => {
+  it('opens on the general rules, listed first', async () => {
+    await click('Exclusions');
+    const tabs = [...document.querySelectorAll('.seg [role="tab"]')];
+    expect(tabs[0]!.textContent).toBe('General rules');
+    expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+    expect(document.body.textContent).toContain('Temporary clips');
+  });
+});
+
+describe('more secret formats', () => {
+  const pick = () => document.querySelector<HTMLSelectElement>('select[aria-label="Authorization header"]')!;
+  it('are off, apart from keys and cards, until you choose mask or do not save', async () => {
+    await click('Privacy');
+    const all = [...document.querySelectorAll<HTMLSelectElement>('.formats select')];
+    expect(all.length).toBeGreaterThan(10);
+    expect(all.filter(s => s.value === 'mask').map(s => s.getAttribute('aria-label'))).toEqual(['Card number', 'API key or token', 'Private key']);
+    expect(all.filter(s => s.value === 'off').length).toBe(all.length - 3);
+    expect([...pick().options].map(o => o.textContent)).toEqual(['Off', 'Mask', "Don't save"]);
+    act(() => { pick().value = 'skip'; pick().dispatchEvent(new Event('change', { bubbles: true })); });
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).formats).toEqual({ auth_header: 'skip' });
+  });
+});
+
+describe('settings tabs', () => {
+  it('lists General first and opens on it', async () => {
+    const start = await api.start();
+    act(() => root.render(<SettingsWindow key="fresh" start={start} />));
+    await settle();
+    expect(document.querySelector('nav [role="tab"]')!.textContent).toBe('General');
+    expect(document.querySelector('h2')!.textContent).toBe('General');
+  });
+});
+
+describe('privacy changes that would delete clips', () => {
+  const pick = () => document.querySelector<HTMLSelectElement>('select[aria-label="Authorization header"]')!;
+  const choose = async () => { act(() => { pick().value = 'skip'; pick().dispatchEvent(new Event('change', { bubbles: true })); }); await settle(); };
+  it('asks first, and Cancel changes nothing', async () => {
+    setDoomed(2);
+    await click('Privacy');
+    await choose();
+    expect(document.body.textContent).toContain('2 clips will be deleted');
+    await click('Cancel');
+    expect([saved().length, pick().value]).toEqual([0, 'off']);
+  });
+  it('applies after you confirm', async () => {
+    setDoomed(1);
+    await click('Privacy');
+    await choose();
+    await click('Apply and delete');
+    expect((saved()[0]!.args.settings as typeof defaults).formats).toEqual({ auth_header: 'skip' });
+  });
+});
+
+describe('privacy examples', () => {
+  it('shows a full example for every option, with the secret part marked', async () => {
+    await click('Privacy');
+    const samples = [...document.querySelectorAll('code.sample')];
+    expect(samples.length).toBeGreaterThan(14);
+    expect(samples.every(c => c.querySelector('mark')?.textContent)).toBe(true);
+    expect(document.body.textContent).toContain('Authorization: Bearer ');
+  });
+});
+
+describe('privacy groups', () => {
+  it('lists every option under its type, with keys and cards masked to start with', async () => {
+    await click('Privacy');
+    expect([...document.querySelectorAll('.formats h3')].map(h => h.textContent)).toEqual(['Cards', 'Passwords', 'Keys and tokens', 'Web requests']);
+    const value = (name: string) => document.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)?.value;
+    expect([value('API key or token'), value('Private key'), value('Card number'), value('Cookie')]).toEqual(['mask', 'mask', 'mask', 'off']);
+  });
+});
+
+describe('typo search', () => {
+  it('can be turned off', async () => {
+    await click('General');
+    act(() => document.querySelector<HTMLElement>('[aria-label="Forgive typos in search"]')!.click());
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).fuzzy).toBe(false);
+  });
+});
+
+describe('groups on each page', () => {
+  it.each([
+    ['General', ['Opening and search', 'Pasting', 'Clipboard and startup', 'Settings file']],
+    ['Appearance', ['Theme and size', 'Panel', 'Clips', 'Pinned clips']],
+    ['Shortcuts', ['Open and reset', 'From any app', 'While the panel is open', 'Hold a key']],
+    ['History', ['Limits', 'Clear history']],
+    ['Exclusions', ['Marked by apps', 'Text and size']],
+    ['Privacy', ['Security', 'Hidden clips', 'Cards', 'Passwords', 'Keys and tokens', 'Web requests']],
+    ['Updates', []], ['About', []],
+  ])('%s', async (page, titles) => {
+    await click(page);
+    const heads = [...document.querySelectorAll('.pane h3')];
+    expect(heads.map(h => h.textContent)).toEqual(titles);
+    expect(heads.every(h => h.querySelector('svg'))).toBe(true);
+    expect([...document.querySelectorAll('.pane .row')].every(r => r.closest('.group') || r.closest('.end'))).toBe(true);
+  });
+});
+
+describe('private clips', () => {
+  it('is a privacy option, not an exclusion rule', async () => {
+    await click('Exclusions');
+    expect(document.querySelector('[aria-label="Private clips"]')).toBeNull();
+    await click('Privacy');
+    const box = document.querySelector<HTMLInputElement>('section[aria-label="Hidden clips"] [aria-label="Private clips"]')!;
+    const before = box.checked;
+    act(() => box.click());
+    await settle();
+    const other = (saved().at(-1)!.args.settings as typeof defaults).exclusions.other;
+    expect(other).toEqual({ ...defaults.exclusions.other, concealed: !before });
   });
 });

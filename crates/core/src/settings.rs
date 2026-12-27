@@ -18,8 +18,10 @@ choice!(PinsAt { Top, Bottom });
 choice!(Theme { System, Light, Dark });
 choice!(OnOpen { New, Always, Keep });
 choice!(PasteAs { Original, Plain });
-choice!(Secrets { Minutes, Hour, Never });
+// Minutes is the 10 minute choice. The name stays so saved settings still load.
+choice!(Secrets { Minutes, One, Two, Three, Five, Hour, Custom, Never });
 choice!(Updates { Off, Ask, Auto });
+choice!(Action { Off, Mask, Skip });
 choice!(Unit { Days, Hours, Weeks, Months });
 choice!(Hold { Mod, Alt, Shift });
 
@@ -33,12 +35,6 @@ fn capped<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<u32, D:
     Ok(Option::<u32>::deserialize(d)?.unwrap_or(MAX_CLIPS))
 }
 
-impl Secrets {
-    pub fn lifetime(self) -> Option<i64> {
-        match self { Self::Minutes => Some(HOUR / 6), Self::Hour => Some(HOUR), Self::Never => None }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Period { pub n: u32, pub unit: Unit }
 impl Period {
@@ -47,6 +43,10 @@ impl Period {
         i64::from(self.n) * hours * HOUR
     }
 }
+
+/// An app that opens files
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Opener { pub path: String, pub name: String }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -77,6 +77,8 @@ pub struct Settings {
     pub font_size: u32,
     pub on_top: bool,
     pub on_open: OnOpen,
+    /// Search forgives typos
+    pub fuzzy: bool,
     /// Paste into the app in front. When off, the clip is only copied.
     pub direct: bool,
     pub paste_as: PasteAs,
@@ -95,8 +97,14 @@ pub struct Settings {
     #[serde(deserialize_with = "capped")]
     pub max: u32,
     pub secrets: Secrets,
+    /// Used when `secrets` is custom
+    pub secrets_minutes: u32,
     pub updates: Updates,
+    /// Extra secret formats by id. Missing means off.
+    pub formats: BTreeMap<String, Action>,
     pub exclusions: Exclusions,
+    /// The app last used to open each file type
+    pub open_with: BTreeMap<String, Opener>,
 }
 
 impl Default for Settings {
@@ -106,14 +114,14 @@ impl Default for Settings {
             open_at: OpenAt::Last, last_list: None, last_cards: None, cards_width: None, list_width: None, preview_width: None, list_height: None,
             app_icons: true, file_icons: true,
             pins_at: PinsAt::Top, pin_line: true,
-            theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New,
+            theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New, fuzzy: true,
             direct: true, paste_as: PasteAs::Original, interval: 250,
             login: false, tray: true, paused: false,
             keys: [("open", "mod+shift+v"), ("reset", "mod+r")].map(|(a, k)| (a.into(), k.into())).into(),
             quick_key: Hold::Mod, format_key: Hold::Shift,
             keep: Some(Period { n: 90, unit: Unit::Days }), max: 5000,
-            secrets: Secrets::Minutes, updates: Updates::Auto,
-            exclusions: Exclusions::default(),
+            secrets: Secrets::Minutes, secrets_minutes: 10, updates: Updates::Auto, formats: BTreeMap::new(),
+            exclusions: Exclusions::default(), open_with: BTreeMap::new(),
         }
     }
 }
@@ -122,10 +130,21 @@ impl Settings {
     pub fn check(&self) -> Result<()> {
         if self.keep.is_some_and(|k| !(1..=999).contains(&k.n)) { return Err(Error::Invalid("Enter a whole number from 1 to 999.")); }
         if !(1..=MAX_CLIPS).contains(&self.max) { return Err(Error::Invalid("Enter a whole number from 1 to 100,000.")); }
+        if !(1..=1440).contains(&self.secrets_minutes) { return Err(Error::Invalid("Enter a whole number of minutes from 1 to 1,440.")); }
         if ![250, 500, 1000, 2000].contains(&self.interval) { return Err(Error::Invalid("Choose one of the listed intervals.")); }
         if !FONT_SIZES.contains(&self.font_size) || !SCALES.contains(&self.scale) { return Err(Error::Invalid("Choose one of the listed sizes.")); }
         if self.quick_key == self.format_key { return Err(Error::Invalid("Quick paste and paste format need different keys.")); }
         Ok(())
+    }
+
+    /// How long a secret is kept. None means it is never saved.
+    pub fn secret_lifetime(&self) -> Option<i64> {
+        let minutes = match self.secrets {
+            Secrets::One => 1, Secrets::Two => 2, Secrets::Three => 3, Secrets::Five => 5,
+            Secrets::Minutes => 10, Secrets::Hour => 60, Secrets::Custom => self.secrets_minutes,
+            Secrets::Never => return None,
+        };
+        Some(i64::from(minutes) * HOUR / 60)
     }
 
     pub fn zoom(&self) -> f64 { f64::from(self.scale) / 100.0 }
@@ -134,5 +153,7 @@ impl Settings {
     pub fn keep_places(&mut self, from: &Self) {
         (self.last_list, self.last_cards) = (from.last_list, from.last_cards);
         (self.cards_width, self.list_width, self.preview_width, self.list_height) = (from.cards_width, from.list_width, from.preview_width, from.list_height);
+        // A settings file must never decide which app gets started
+        self.open_with = from.open_with.clone();
     }
 }

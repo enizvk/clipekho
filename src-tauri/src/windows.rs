@@ -62,12 +62,12 @@ pub fn settings(app: &AppHandle) {
     later(app, |a| open(a, "settings", "settings", "Clipekho Settings", SETTINGS));
 }
 
-/// Settings, on the About page
-pub fn about(app: &AppHandle) {
+/// Settings, on a given page. "check" is the Updates page, checking right away.
+pub fn settings_at(app: &AppHandle, page: &'static str) {
     if app.try_state::<Shared>().is_none() { return; }
-    later(app, |a| {
-        if a.get_webview_window("settings").is_some() { let _ = a.emit_to("settings", "settings-page", "About"); }
-        open(a, "settings", "settings/About", "Clipekho Settings", SETTINGS);
+    later(app, move |a| {
+        if a.get_webview_window("settings").is_some() { let _ = a.emit_to("settings", "settings-page", page); }
+        open(a, "settings", &format!("settings/{page}"), "Clipekho Settings", SETTINGS);
     });
 }
 

@@ -66,7 +66,8 @@ pub fn clicked(app: &AppHandle, id: &str) {
         "tray:open" => panel::show(app),
         "tray:pause" => commands::toggle_pause(app),
         "tray:settings" => windows::settings(app),
-        "tray:about" => windows::about(app),
+        "tray:updates" => windows::settings_at(app, "check"),
+        "tray:about" => windows::settings_at(app, "About"),
         "tray:quit" => app.exit(0),
         id => if let Some(id) = id.strip_prefix("ui:") { let _ = app.emit_to(panel::LABEL, "menu", id); },
     }
@@ -78,6 +79,7 @@ fn tray_menu(app: &AppHandle, paused: bool) -> tauri::Result<Menu<tauri::Wry>> {
         &CheckMenuItem::with_id(app, "tray:pause", "Pause capture", true, paused, None::<&str>)?,
         &MenuItem::with_id(app, "tray:settings", "Settings…", true, None::<&str>)?,
         &PredefinedMenuItem::separator(app)?,
+        &MenuItem::with_id(app, "tray:updates", "Check for Updates…", true, None::<&str>)?,
         &MenuItem::with_id(app, "tray:about", "About Clipekho", true, None::<&str>)?,
         &MenuItem::with_id(app, "tray:quit", "Quit Clipekho", true, None::<&str>)?,
     ])

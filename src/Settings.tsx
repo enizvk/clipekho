@@ -8,7 +8,7 @@ import { KINDS } from './menus';
 import { Ico, vars } from './ui';
 
 type Save = (p: Partial<Settings>) => Promise<boolean>;
-interface PageProps { s: Settings; save: Save; start: Start }
+interface PageProps { s: Settings; save: Save; start: Start; asked: number }
 
 const PAGES: Record<string, [icon: string, page: (p: PageProps) => React.ReactNode]> = {
   Appearance: ['image', Appearance], General: ['gear', General], Shortcuts: ['keys', Shortcuts], History: ['text', History],
@@ -17,10 +17,15 @@ const PAGES: Record<string, [icon: string, page: (p: PageProps) => React.ReactNo
 
 export function SettingsWindow({ start, at = '' }: { start: Start; at?: string }) {
   const [s, setS] = useState(start.settings);
-  const [page, setPage] = useState(at in PAGES ? at : 'Appearance');
+  const [page, setPage] = useState(at === 'check' ? 'Updates' : at in PAGES ? at : 'Appearance');
+  // Counts "Check for Updates" picks from the menu bar
+  const [asked, setAsked] = useState(at === 'check' ? 1 : 0);
   const [bad, setBad] = useState('');
   useEffect(() => { const p = listen<Settings>('settings', e => setS(e.payload)); return () => { void p.then(f => f()); }; }, []);
-  useEffect(() => { const p = listen<string>('settings-page', e => { if (e.payload in PAGES) setPage(e.payload); }); return () => { void p.then(f => f()); }; }, []);
+  useEffect(() => { const p = listen<string>('settings-page', e => {
+    if (e.payload === 'check') { setPage('Updates'); setAsked(n => n + 1); }
+    else if (e.payload in PAGES) setPage(e.payload);
+  }); return () => { void p.then(f => f()); }; }, []);
   const save: Save = async p => {
     try { const next = { ...s, ...p }; await api.setSettings(next); setS(next); setBad(''); return true; }
     catch (e) { setBad(String(e)); return false; }
@@ -29,8 +34,8 @@ export function SettingsWindow({ start, at = '' }: { start: Start; at?: string }
   return <section className="settings" aria-label="Settings">
     {/* The window buttons keep their size, so the title has to undo the zoom */}
     {start.os === 'mac' && <header className="titlebar" style={{ height: 2800 / s.scale }} onPointerDown={e => { if (e.button === 0) { e.preventDefault(); void api.drag(); } }}><img alt="" src={logo} draggable={false} />Clipekho Settings</header>}
-    <nav role="tablist">{Object.entries(PAGES).map(([n, [icon]]) => <button key={n} role="tab" aria-selected={n === page} onClick={() => { setPage(n); setBad(''); }}><Ico n={icon} />{n}</button>)}</nav>
-    <div className="pane" key={page}><h2>{page}</h2>{bad && <p className="problem" role="alert">{bad}</p>}<Page s={s} save={save} start={start} /></div>
+    <nav role="tablist">{Object.entries(PAGES).map(([n, [icon]]) => <button key={n} role="tab" aria-selected={n === page} onClick={() => { setPage(n); setBad(''); setAsked(0); }}><Ico n={icon} />{n}</button>)}</nav>
+    <div className="pane" key={page}><h2>{page}</h2>{bad && <p className="problem" role="alert">{bad}</p>}<Page s={s} save={save} start={start} asked={asked} /></div>
   </section>;
 }
 
@@ -292,11 +297,12 @@ function About({ start }: PageProps) {
   </>;
 }
 
-function Updates({ s, save, start }: PageProps) {
+function Updates({ s, save, start, asked }: PageProps) {
   const [status, setStatus] = useState('Not checked yet');
   const [next, setNext] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(String(e));
   const check = () => { setStatus('Checking…'); api.checkUpdates().then(v => { setNext(v); setStatus(v ? `Version ${v} is available` : 'Up to date'); }).catch(fail); };
+  useEffect(() => { if (asked) check(); }, [asked]);
   return <>
     <Line name="Install updates" note="From GitHub releases. The last two choices check once a day."><Pick name="Install updates" value={s.updates} options={{ off: 'Only when I check', ask: 'Ask me first', auto: 'Automatically' }} onChange={updates => save({ updates })} /></Line>
     <Line name={`Version ${start.version}`} note={status}><button className="key" onClick={check}>Check now</button></Line>

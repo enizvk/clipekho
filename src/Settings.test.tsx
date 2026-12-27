@@ -36,6 +36,24 @@ describe('accessibility access', () => {
   });
 });
 
+describe('check for updates from the menu bar', () => {
+  const checks = () => calls.filter(c => c.cmd === 'check_updates').length;
+  it('opens on Updates and checks right away', async () => {
+    const start = await api.start();
+    act(() => root.render(<SettingsWindow key="menu" start={start} at="check" />));
+    await settle();
+    expect(document.querySelector('h2')!.textContent).toBe('Updates');
+    expect(checks()).toBe(1);
+    expect(document.body.textContent).toContain('Up to date');
+  });
+  it('checks when Settings is already open', async () => {
+    await act(async () => { await emit('settings-page', 'check'); });
+    await settle();
+    expect(document.body.textContent).toContain('Up to date');
+    expect(checks()).toBe(1);
+  });
+});
+
 describe('settings import', () => {
   it('asks before it replaces anything and says how many clips would go', async () => {
     setImport({ settings: { ...defaults, dense: false }, deletes: 3 });

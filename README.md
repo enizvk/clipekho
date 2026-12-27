@@ -1,76 +1,72 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128.png" width="96" alt="">
+
 # Clipekho
 
-A clipboard manager for macOS and Windows. It keeps your history encrypted on your own computer and sends nothing over the network.
+**Your clipboard history, encrypted and kept on your own computer.**
 
-Clipekho is **free for personal use**. Companies and paid work need a commercial license. The source is public, but the project is **not open source**. See [LICENSE.md](LICENSE.md).
+macOS and Windows · free for personal use
 
-## Status
+<br>
 
-Version 0.1. Build it from source, because there are no downloads yet.
+<img src="docs/demo.gif" width="880" alt="Browsing clips, previewing them, searching and switching to cards">
 
-- **macOS 13 or later:** the only system it has run on.
-- **Windows:** the code type checks, but nobody has run it yet.
+</div>
 
 ## Features
 
-- History of text, links, colors, images and files, with search and type filters
-- List and card layouts, with a preview pane
-- Pinned clips and your own lists
-- Paste as original or as plain text
-- Exclusion rules by app, content and file type
-- Keep limits by age and count, and clearing by date range
-- Settings import and export
+**Find it fast.** Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>, start typing, press <kbd>Enter</kbd>. Search and type filters cover text, links, colors, images and files.
 
-## Privacy and security
+**Two layouts.** A compact list with a preview pane, or a row of cards.
 
-- Every stored record is encrypted with XChaCha20-Poly1305. The key lives in the macOS Keychain or the Windows Credential Manager.
-- Clips marked private by password managers are not saved.
-- Detected keys, tokens and card numbers are masked and deleted after 10 minutes. In Settings you can keep them for an hour, or never save them.
-- Clip content is shown as text only. It never runs as HTML.
+<div align="center">
+<img src="docs/cards.png" width="960" alt="Clipekho card view">
+</div>
 
-It does **not** protect you from malware that runs as your user, or from someone who reads the app's memory. Nobody has audited it. To report a problem, see [SECURITY.md](SECURITY.md).
+**Keep what matters.** Pin clips, sort them into your own lists, and paste as original or plain text.
 
-## Build
+**Decide what is never saved.** Exclude apps, content or file types, and set how long history stays.
 
-You need [Rust](https://rustup.rs) (stable), Node.js 24 and Yarn. On macOS, also install the Xcode Command Line Tools. On Windows, install the Microsoft C++ Build Tools and WebView2.
+<div align="center">
+<img src="docs/settings.png" width="640" alt="Exclusion settings">
+</div>
+
+## Privacy
+
+- No network access. No account, sync or telemetry.
+- Every record is encrypted with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
+- Clips that password managers mark private are skipped.
+- Detected keys, tokens and card numbers are masked, then deleted after 10 minutes by default.
+
+It does not protect against malware running as your user, and nobody has audited it. See [SECURITY.md](SECURITY.md) to report a problem.
+
+## Install
+
+There are no downloads yet, so build it from source. You need [Rust](https://rustup.rs), Node.js 24 and Yarn, plus the Xcode Command Line Tools on macOS or the C++ Build Tools and WebView2 on Windows.
 
 ```bash
 yarn install
-```
-
-```bash
 yarn tauri build
 ```
 
-The app appears under `target/release/bundle`. The build is not signed with a developer certificate, so macOS asks for Keychain access again after each rebuild.
+The app lands in `target/release/bundle`.
 
-## Use
-
-- **Shift+Cmd+V** (Shift+Ctrl+V on Windows) opens the panel.
-- **Enter** pastes the selected clip, and **Space** shows a preview.
-- Hold **Cmd** or **Ctrl** to see more shortcuts.
-
-On macOS, direct paste needs Accessibility access. Without it, Clipekho copies the clip and you paste it yourself.
+- **macOS 13 or later.** Direct paste needs Accessibility access. The build is unsigned, so macOS asks for Keychain access again after each rebuild.
+- **Windows.** Not tried on a real machine yet. The shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
 
 ## Development
 
 ```bash
 yarn tauri dev
-```
-
-```bash
 yarn test
-```
-
-```bash
 cargo test --workspace
 ```
 
-| Folder | Content |
-| --- | --- |
-| `crates/core` | encryption, storage, history and privacy rules |
-| `crates/platform` | clipboard, paste and key storage for each system |
-| `src-tauri` | windows, tray, shortcuts and commands |
-| `src` | the interface, in React and TypeScript |
+`crates/core` holds storage, encryption and rules. `crates/platform` talks to each system. `src-tauri` is the app shell and `src` the React interface.
 
-Bug reports and ideas are welcome as issues. Ask before you write a pull request.
+Bug reports and ideas are welcome as issues. Please ask before writing a pull request.
+
+## License
+
+Free for personal use. Companies and paid work need a commercial license: open an issue titled "Commercial license". The source is public, but this is not open source. See [LICENSE.md](LICENSE.md).

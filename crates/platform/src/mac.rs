@@ -167,7 +167,7 @@ pub fn save_key(service: &str, key: &[u8]) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn board(name: &str) -> Board { Board::named(&format!("ekclip-test-{name}-{}", std::process::id())) }
+    fn board(name: &str) -> Board { Board::named(&format!("clipekho-test-{name}-{}", std::process::id())) }
 
     #[test]
     fn rich_text_round_trips_and_moves_the_change_number() {
@@ -211,4 +211,11 @@ mod tests {
         assert!(app_icon("com.apple.finder").unwrap().starts_with(b"\x89PNG"));
         assert!(app_icon("com.example.nope").is_none());
     }
+}
+
+/// Apple's login item service. It shows in System Settings, and leaves no launch agent file behind.
+pub fn set_login(on: bool) -> Result<(), String> {
+    let app = unsafe { objc2_service_management::SMAppService::mainAppService() };
+    let done = unsafe { if on { app.registerAndReturnError() } else { app.unregisterAndReturnError() } };
+    done.map_err(|e| format!("macOS did not change the login item: {e}"))
 }

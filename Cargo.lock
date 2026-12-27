@@ -508,6 +508,57 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipekho"
+version = "0.1.0"
+dependencies = [
+ "clipekho-core",
+ "clipekho-platform",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+]
+
+[[package]]
+name = "clipekho-core"
+version = "0.1.0"
+dependencies = [
+ "chacha20poly1305",
+ "getrandom 0.4.4",
+ "image",
+ "regex",
+ "rmp-serde",
+ "rusqlite",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.24",
+ "zeroize",
+]
+
+[[package]]
+name = "clipekho-platform"
+version = "0.1.0"
+dependencies = [
+ "core-foundation",
+ "core-graphics",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-service-management",
+ "security-framework",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -903,56 +954,6 @@ name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
-
-[[package]]
-name = "ekclip-core"
-version = "0.1.0"
-dependencies = [
- "chacha20poly1305",
- "getrandom 0.4.4",
- "image",
- "regex",
- "rmp-serde",
- "rusqlite",
- "serde",
- "serde_bytes",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.24",
- "zeroize",
-]
-
-[[package]]
-name = "ekclip-platform"
-version = "0.1.0"
-dependencies = [
- "core-foundation",
- "core-graphics",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "security-framework",
- "windows 0.101.0",
-]
-
-[[package]]
-name = "ekclipboard"
-version = "0.1.0"
-dependencies = [
- "ekclip-core",
- "ekclip-platform",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
-]
 
 [[package]]
 name = "embed-resource"

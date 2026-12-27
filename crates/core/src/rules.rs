@@ -47,7 +47,7 @@ impl Default for Exclusions {
             [("com.1password.1password", "1Password"), ("com.bitwarden.desktop", "Bitwarden"), ("org.keepassxc.keepassxc", "KeePassXC"), ("com.apple.Passwords", "Passwords")]
         };
         Self {
-            apps: apps.map(|(id, name)| AppRule { id: id.into(), name: name.into(), on: true }).into(),
+            apps: apps.map(|(id, name)| AppRule { id: id.into(), name: name.into(), on: false }).into(),
             files: vec![], kinds: vec![], content: vec![], other: Other::default(),
         }
     }

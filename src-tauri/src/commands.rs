@@ -1,13 +1,14 @@
 //! Everything the UI can ask for.
-use ekclip_core::files::{Look, look};
-use ekclip_core::history::{Clear, Query};
-use ekclip_core::rules::{Filter, tidy_glob};
-use ekclip_core::settings::Settings;
-use ekclip_core::{Kind, List, Meta, transfer};
-use ekclip_platform as os;
+use clipekho_core::files::{Look, look};
+use clipekho_core::history::{Clear, Query};
+use clipekho_core::rules::{Filter, tidy_glob};
+use clipekho_core::settings::Settings;
+use clipekho_core::{Kind, List, Meta, transfer};
+use clipekho_platform as os;
 use serde::Serialize;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Emitter, WebviewWindow};
+#[cfg(not(target_os = "macos"))]
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -125,7 +126,7 @@ fn add_list(app: AppHandle, name: String, color: String, clip: Option<i64>) -> R
 #[tauri::command]
 fn remove_list(app: AppHandle, id: i64) -> Reply { change(&app, |h| h.remove_list(id)) }
 
-fn change<T>(app: &AppHandle, f: impl FnOnce(&mut ekclip_core::history::History) -> ekclip_core::Result<T>) -> Reply<T> {
+fn change<T>(app: &AppHandle, f: impl FnOnce(&mut clipekho_core::history::History) -> clipekho_core::Result<T>) -> Reply<T> {
     let done = f(&mut shared(app).history()).map_err(say)?;
     clips_changed(app);
     Ok(done)
@@ -163,8 +164,10 @@ fn apply(app: &AppHandle, mut new: Settings) -> Reply<usize> {
     }
     // Debug builds must not add themselves to the login items
     if new.login != old.login && !cfg!(debug_assertions) {
-        let auto = app.autolaunch();
-        (if new.login { auto.enable() } else { auto.disable() }).map_err(say)?;
+        #[cfg(target_os = "macos")]
+        os::set_login(new.login)?;
+        #[cfg(not(target_os = "macos"))]
+        { let auto = app.autolaunch(); (if new.login { auto.enable() } else { auto.disable() }).map_err(say)?; }
     }
     let trimmed = s.history().set_settings(new.clone(), now()).map_err(say)?;
     if let Ok(mut f) = s.filter.lock() { *f = filter; }
@@ -216,7 +219,7 @@ fn recording(app: AppHandle, on: bool) -> Reply { if on { keys::pause(&app); Ok(
 #[tauri::command]
 fn tidy_pattern(pattern: String) -> Reply<String> { tidy_glob(&pattern).map_err(say) }
 #[tauri::command]
-fn which_pattern(patterns: Vec<String>, name: String) -> Option<String> { ekclip_core::rules::first_match(&patterns, &name) }
+fn which_pattern(patterns: Vec<String>, name: String) -> Option<String> { clipekho_core::rules::first_match(&patterns, &name) }
 
 #[derive(Serialize)]
 struct AppRow { id: String, name: String }

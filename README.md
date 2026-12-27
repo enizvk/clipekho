@@ -47,7 +47,7 @@ macOS and Windows · free and open source
 - Keep history by age and by count, or clear a date range
 - Pause capture, or empty the system clipboard
 - Export and import settings
-- Signed updates from GitHub releases, manual or automatic
+- Signed updates from GitHub releases, automatic unless you turn that off
 
 ## Privacy
 

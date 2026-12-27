@@ -66,12 +66,13 @@ pub fn resize(r: Rect, edge: &str, (dx, dy): (f64, f64), min: (f64, f64), screen
 pub fn place(open_at: OpenAt, screen: Rect, (w, h): (f64, f64), cursor: (f64, f64), last: Option<(f64, f64)>) -> (f64, f64) {
     let middle = screen.x + (screen.w - w) / 2.0;
     let bottom = (middle, screen.y + screen.h - h - MARGIN);
+    let center = (middle, screen.y + (screen.h - h) / 2.0);
     let (x, y) = match open_at {
         OpenAt::Bottom => bottom,
         OpenAt::Top => (middle, screen.y + MARGIN),
-        OpenAt::Center => (middle, screen.y + (screen.h - h) / 2.0),
+        OpenAt::Center => center,
         OpenAt::Cursor => (cursor.0 + 8.0, cursor.1 + 8.0),
-        OpenAt::Last => last.unwrap_or(bottom),
+        OpenAt::Last => last.unwrap_or(center),
     };
     let fit = |v: f64, start: f64, room: f64, size: f64| v.min(start + room - size - MARGIN).max(start + MARGIN);
     (fit(x, screen.x, screen.w, w), fit(y, screen.y, screen.h, h))

@@ -26,6 +26,12 @@ choice!(Hold { Mod, Alt, Shift });
 const SCALES: [u32; 7] = [80, 90, 100, 110, 125, 150, 175];
 const FONT_SIZES: std::ops::RangeInclusive<u32> = 11..=20;
 const HOUR: i64 = 3_600_000;
+const MAX_CLIPS: u32 = 100_000;
+
+/// Older versions saved "unlimited" as nothing
+fn capped<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<u32, D::Error> {
+    Ok(Option::<u32>::deserialize(d)?.unwrap_or(MAX_CLIPS))
+}
 
 impl Secrets {
     pub fn lifetime(self) -> Option<i64> {
@@ -86,7 +92,8 @@ pub struct Settings {
     /// None keeps clips forever
     pub keep: Option<Period>,
     /// None is unlimited
-    pub max: Option<u32>,
+    #[serde(deserialize_with = "capped")]
+    pub max: u32,
     pub secrets: Secrets,
     pub updates: Updates,
     pub exclusions: Exclusions,
@@ -96,7 +103,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             style: Style::List, dense: false, preview: false,
-            open_at: OpenAt::Center, last_list: None, last_cards: None, cards_width: None, list_width: None, preview_width: None, list_height: None,
+            open_at: OpenAt::Last, last_list: None, last_cards: None, cards_width: None, list_width: None, preview_width: None, list_height: None,
             app_icons: true, file_icons: true,
             pins_at: PinsAt::Top, pin_line: true,
             theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New,
@@ -104,8 +111,8 @@ impl Default for Settings {
             login: false, tray: true, paused: false,
             keys: [("open", "mod+shift+v"), ("reset", "mod+r")].map(|(a, k)| (a.into(), k.into())).into(),
             quick_key: Hold::Mod, format_key: Hold::Shift,
-            keep: Some(Period { n: 90, unit: Unit::Days }), max: Some(5000),
-            secrets: Secrets::Minutes, updates: Updates::Off,
+            keep: Some(Period { n: 90, unit: Unit::Days }), max: 5000,
+            secrets: Secrets::Minutes, updates: Updates::Auto,
             exclusions: Exclusions::default(),
         }
     }
@@ -114,7 +121,7 @@ impl Default for Settings {
 impl Settings {
     pub fn check(&self) -> Result<()> {
         if self.keep.is_some_and(|k| !(1..=999).contains(&k.n)) { return Err(Error::Invalid("Enter a whole number from 1 to 999.")); }
-        if self.max.is_some_and(|m| !(1..=100_000).contains(&m)) { return Err(Error::Invalid("Enter a whole number from 1 to 100,000.")); }
+        if !(1..=MAX_CLIPS).contains(&self.max) { return Err(Error::Invalid("Enter a whole number from 1 to 100,000.")); }
         if ![250, 500, 1000, 2000].contains(&self.interval) { return Err(Error::Invalid("Choose one of the listed intervals.")); }
         if !FONT_SIZES.contains(&self.font_size) || !SCALES.contains(&self.scale) { return Err(Error::Invalid("Choose one of the listed sizes.")); }
         if self.quick_key == self.format_key { return Err(Error::Invalid("Quick paste and paste format need different keys.")); }

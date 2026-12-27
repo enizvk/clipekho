@@ -57,7 +57,7 @@ describe('maximum clips', () => {
     await act(async () => { await api.setSettings({ ...defaults, max: 25_000 }); });
     await click('History');
     const pick = document.querySelector<HTMLSelectElement>('select[aria-label="Maximum clips"]')!;
-    expect([...pick.options].map(o => o.value)).toEqual(['100', '250', '500', '1000', '2500', '5000', 'custom', 'unlimited']);
+    expect([...pick.options].map(o => o.value)).toEqual(['100', '250', '500', '1000', '2500', '5000', 'custom']);
     expect(pick.value).toBe('custom');
     expect(document.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('25000');
   });

@@ -131,14 +131,14 @@ const MAXES = [100, 250, 500, 1000, 2500, 5000];
 
 function History({ s, save }: PageProps) {
   const keep = !s.keep ? 'forever' : s.keep.unit === 'days' && KEEP[s.keep.n] ? String(s.keep.n) : 'custom';
-  const max = !s.max ? 'unlimited' : MAXES.includes(s.max) ? String(s.max) : 'custom';
+  const max = MAXES.includes(s.max) ? String(s.max) : 'custom';
   return <>
     <Limit name="Keep clips for" note="Pinned clips and clips in a list are never removed." mode={keep} options={KEEP} s={s} save={save} ask="older than this"
       n={keep === 'custom' ? s.keep!.n : 45} unit={keep === 'custom' ? s.keep!.unit : 'days'} top={999}
       make={(m, n, unit) => ({ keep: m === 'forever' ? null : m === 'custom' ? { n, unit: unit! } : { n: +m, unit: 'days' } })} />
     <Limit name="Maximum clips" note="The oldest clips go first. Pinned clips and clips in a list don't count." mode={max} s={s} save={save} ask="over this limit"
-      options={[...MAXES.map(m => [String(m), m.toLocaleString('en-US')] as [string, string]), ['custom', 'Custom'], ['unlimited', 'Unlimited']]}
-      n={max === 'custom' ? s.max! : 10_000} top={100_000} make={(m, n) => ({ max: m === 'unlimited' ? null : m === 'custom' ? n : +m })} />
+      options={[...MAXES.map(m => [String(m), m.toLocaleString('en-US')] as [string, string]), ['custom', 'Custom']]}
+      n={max === 'custom' ? s.max : 10_000} top={100_000} make={(m, n) => ({ max: m === 'custom' ? n : +m })} />
     <Line name="Clear history" note="You choose the period next."><button className="key" onClick={() => void api.dialog('clear')}>Clear…</button></Line>
   </>;
 }

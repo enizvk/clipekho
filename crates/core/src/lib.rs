@@ -10,6 +10,16 @@ pub mod settings;
 mod store;
 pub mod transfer;
 
+/// The app got a new ID, so a history saved under the old one moves over. An existing one stays.
+pub fn adopt(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<()> {
+    if new.join("history.db").exists() || !old.join("history.db").exists() { return Ok(()); }
+    // The database goes last, so an interrupted move runs again
+    for name in ["history.db-wal", "history.db-shm", "dev.key", "history.db"] {
+        if old.join(name).exists() { std::fs::rename(old.join(name), new.join(name))?; }
+    }
+    Ok(())
+}
+
 use serde::{Deserialize, Serialize};
 
 pub use crypto::Key;

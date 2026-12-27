@@ -1,5 +1,5 @@
-use ekclip_core::classify::{Class, classify};
-use ekclip_core::Kind;
+use clipekho_core::classify::{Class, classify};
+use clipekho_core::Kind;
 
 fn kind(s: &str) -> Kind { classify(s).kind }
 fn secret(s: &str) -> Option<&'static str> { classify(s).secret }

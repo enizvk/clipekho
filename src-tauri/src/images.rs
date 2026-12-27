@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::SystemTime;
 
-use ekclip_core::files::{self, Picture};
-use ekclip_platform as os;
+use clipekho_core::files::{self, Picture};
+use clipekho_platform as os;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, UriSchemeResponder};
 

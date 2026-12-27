@@ -3,8 +3,8 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
-use ekclip_core::images::to_bmp;
-use ekclip_platform::{self as os, Content};
+use clipekho_core::images::to_bmp;
+use clipekho_platform::{self as os, Content};
 use tauri::AppHandle;
 
 use crate::state::{board, clips_changed, now, shared};

@@ -3,9 +3,9 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ekclip_core::place::{Rect, between, min_size, panel_size, place, remember_size, resize};
-use ekclip_core::settings::{OnOpen, OpenAt, Settings, Style};
-use ekclip_platform as os;
+use clipekho_core::place::{Rect, between, min_size, panel_size, place, remember_size, resize};
+use clipekho_core::settings::{OnOpen, OpenAt, Settings, Style};
+use clipekho_platform as os;
 use tauri::utils::config::WindowEffectsConfig;
 use tauri::window::{Effect, EffectState};
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -119,7 +119,7 @@ pub fn show(app: &AppHandle) {
 /// The panel is about to take the focus, so note who had it
 fn remember_target(app: &AppHandle) {
     let me = std::process::id() as isize;
-    if let Some(a) = os::front_app().filter(|a| a.target != me && a.name != "ekclipboard") && let Ok(mut t) = shared(app).target.lock() { *t = Some(a); }
+    if let Some(a) = os::front_app().filter(|a| a.target != me && !a.name.eq_ignore_ascii_case("clipekho")) && let Ok(mut t) = shared(app).target.lock() { *t = Some(a); }
 }
 
 pub fn hide(app: &AppHandle) {

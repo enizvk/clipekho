@@ -1,5 +1,5 @@
-use ekclip_core::settings::{Settings, Style};
-use ekclip_core::transfer::{export, import};
+use clipekho_core::settings::{Settings, Style};
+use clipekho_core::transfer::{export, import};
 
 fn with(change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let mut v: serde_json::Value = serde_json::from_slice(&export(&Settings::default())).unwrap();
@@ -9,7 +9,7 @@ fn with(change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
 
 #[test]
 fn exported_settings_come_back_the_same() {
-    let mut s = Settings { style: Style::Cards, max: None, ..Default::default() };
+    let mut s = Settings { style: Style::Cards, max: 100_000, ..Default::default() };
     s.exclusions.files.push("*.jpg".into());
     assert_eq!(import(&export(&s), &Settings::default()).unwrap(), s);
 }

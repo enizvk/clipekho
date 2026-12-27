@@ -1,5 +1,5 @@
-use ekclip_core::rules::{AppRule, ContentRule, Exclusions, Filter, Peek, RuleKind, RuleProblem, tidy_glob};
-use ekclip_core::{Kind, Payload};
+use clipekho_core::rules::{AppRule, ContentRule, Exclusions, Filter, Peek, RuleKind, RuleProblem, tidy_glob};
+use clipekho_core::{Kind, Payload};
 
 fn none() -> Exclusions {
     let mut e = Exclusions::default();
@@ -35,12 +35,18 @@ fn an_app_rule_works_only_while_it_is_on() {
 }
 
 #[test]
-fn password_managers_are_excluded_out_of_the_box() {
-    let f = filter(&Exclusions::default());
+fn password_managers_are_listed_but_off_until_the_user_turns_them_on() {
+    let mut e = Exclusions::default();
+    let off = filter(&e);
+    e.apps.iter_mut().for_each(|a| a.on = true);
+    let f = filter(&e);
     // Each system names apps its own way, as its front_app reports them
     let ids = if cfg!(windows) { ["1Password.exe", "bitwarden.exe", "keepassxc.exe"] }
         else { ["com.1password.1password", "com.bitwarden.desktop", "org.keepassxc.keepassxc"] };
-    for id in ids { assert!(f.skips_peek(&Peek { app: Some(id.into()), ..Default::default() }), "{id}"); }
+    for id in ids {
+        let peek = Peek { app: Some(id.into()), ..Default::default() };
+        assert!(!off.skips_peek(&peek) && f.skips_peek(&peek), "{id}");
+    }
 }
 
 #[test]

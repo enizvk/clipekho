@@ -23,7 +23,7 @@ export interface Settings {
   appIcons: boolean; fileIcons: boolean;
   pinsAt: 'top' | 'bottom'; pinLine: boolean; theme: 'system' | 'light' | 'dark'; scale: number; fontSize: number; onTop: boolean; onOpen: 'new' | 'always' | 'keep';
   direct: boolean; pasteAs: 'original' | 'plain'; interval: number; login: boolean; tray: boolean; paused: boolean;
-  keys: Record<string, string>; quickKey: Hold; formatKey: Hold; keep: { n: number; unit: Unit } | null; max: number | null;
+  keys: Record<string, string>; quickKey: Hold; formatKey: Hold; keep: { n: number; unit: Unit } | null; max: number;
   secrets: 'minutes' | 'hour' | 'never'; updates: 'off' | 'ask' | 'auto'; exclusions: Exclusions;
 }
 export interface Start { settings: Settings; defaults: Settings; lists: List[]; os: Os; version: string; accent: string | null; canPaste: boolean; damaged: number }

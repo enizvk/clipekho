@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use ekclip_core::settings::Updates;
+use clipekho_core::settings::Updates;
 use tauri::AppHandle;
 use tauri_plugin_updater::{Update, UpdaterExt};
 

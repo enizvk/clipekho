@@ -17,13 +17,15 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use state::Shared;
 
 fn main() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_autostart::Builder::new().build());
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::settings(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_autostart::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("clip", |ctx, req, reply| images::serve(ctx.app_handle(), req.uri().path(), reply))
         .menu(menu::app_menu)
         .on_menu_event(|app, e| menu::clicked(app, e.id().as_ref()))
@@ -52,7 +54,7 @@ fn main() {
             capture::start(&app);
             update::watch(app.clone());
             #[cfg(debug_assertions)]
-            if std::env::var_os("EKCLIP_SHOW").is_some() { panel::show(&app); }
+            if std::env::var_os("CLIPEKHO_SHOW").is_some() { panel::show(&app); }
             Ok(())
         })
         .on_window_event(|w, e| {

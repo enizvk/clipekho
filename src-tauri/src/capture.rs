@@ -3,10 +3,10 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ekclip_core::history::{Captured, kind_of, prepare};
-use ekclip_core::rules::Peek;
-use ekclip_core::Payload;
-use ekclip_platform as os;
+use clipekho_core::history::{Captured, kind_of, prepare};
+use clipekho_core::rules::Peek;
+use clipekho_core::Payload;
+use clipekho_platform as os;
 use tauri::{AppHandle, Manager};
 
 use crate::state::{board, clips_changed, now, shared};

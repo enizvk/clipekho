@@ -1,5 +1,5 @@
-use ekclip_core::place::{Rect, between, cards_width, panel_size, place, remember_size, resize};
-use ekclip_core::settings::{OpenAt, Settings, Style};
+use clipekho_core::place::{Rect, between, cards_width, panel_size, place, remember_size, resize};
+use clipekho_core::settings::{OpenAt, Settings, Style};
 
 const SCREEN: Rect = Rect { x: 0.0, y: 25.0, w: 1440.0, h: 800.0 };
 fn at(o: OpenAt, cursor: (f64, f64), last: Option<(f64, f64)>) -> (f64, f64) { place(o, SCREEN, (520.0, 440.0), cursor, last) }
@@ -18,8 +18,8 @@ fn near_cursor_is_offset_and_stays_on_screen() {
 }
 
 #[test]
-fn last_position_falls_back_to_the_bottom_and_is_pulled_into_view() {
-    assert_eq!(at(OpenAt::Last, (0., 0.), None), (460.0, 373.0));
+fn last_position_falls_back_to_the_center_and_is_pulled_into_view() {
+    assert_eq!(at(OpenAt::Last, (0., 0.), None), (460.0, 205.0));
     assert_eq!(at(OpenAt::Last, (0., 0.), Some((200., 90.))), (200.0, 90.0));
     assert_eq!(at(OpenAt::Last, (0., 0.), Some((-3000., 90.))), (12.0, 90.0));
 }

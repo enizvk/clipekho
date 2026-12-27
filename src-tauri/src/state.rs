@@ -3,11 +3,11 @@ use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ekclip_core::history::History;
-use ekclip_core::rules::Filter;
-use ekclip_core::settings::Settings;
-use ekclip_core::{Error, Key};
-use ekclip_platform::{self as os, Board};
+use clipekho_core::history::History;
+use clipekho_core::rules::Filter;
+use clipekho_core::settings::Settings;
+use clipekho_core::{Error, Key};
+use clipekho_platform::{self as os, Board};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::panel::{Glide, Grip};
@@ -27,6 +27,9 @@ pub struct Shared {
     pub glide: Mutex<Glide>,
 }
 
+/// Where builds before the rename kept their data and key
+const OLD_ID: &str = "dev.ekclipboard.desktop";
+
 pub fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64) }
 
 pub fn shared(app: &AppHandle) -> State<'_, Shared> { app.state::<Shared>() }
@@ -36,7 +39,7 @@ pub fn home(app: &AppHandle) -> String { app.path().home_dir().map(|p| p.display
 /// Debug builds can use a private clipboard, so testing leaves the real one alone.
 pub fn board() -> Board {
     #[cfg(all(debug_assertions, target_os = "macos"))]
-    if let Ok(name) = std::env::var("EKCLIP_BOARD") { return Board::named(&name); }
+    if let Ok(name) = std::env::var("CLIPEKHO_BOARD") { return Board::named(&name); }
     Board::system()
 }
 
@@ -45,6 +48,13 @@ impl Shared {
         let mut dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
         if cfg!(debug_assertions) { dir.push("dev"); }
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        // The key is copied first. Without it a moved history could not be read.
+        let mut old = app.path().data_dir().map_err(|e| e.to_string())?.join(OLD_ID);
+        if cfg!(debug_assertions) { old.push("dev"); }
+        if !dir.join("history.db").exists() && old.join("history.db").exists() {
+            copy_old_key(app)?;
+            clipekho_core::adopt(&old, &dir).map_err(|e| format!("Your history could not be moved: {e}"))?;
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -78,6 +88,14 @@ fn key(app: &AppHandle, dir: &std::path::Path, has_history: bool) -> Result<Key,
     let k = Key::random();
     if cfg!(debug_assertions) { fs::write(&file, k.bytes()).map_err(|e| e.to_string())? } else { os::save_key(service, k.bytes())? }
     Ok(k)
+}
+
+fn copy_old_key(app: &AppHandle) -> Result<(), String> {
+    let service = &app.config().identifier;
+    // Debug builds keep the key in a file, which moves with the history
+    if cfg!(debug_assertions) || os::load_key(service).ok().flatten().is_some() { return Ok(()); }
+    let key = os::load_key(OLD_ID).map_err(|e| format!("The old encryption key could not be read: {e}"))?;
+    key.map_or(Ok(()), |k| os::save_key(service, &k))
 }
 
 /// Tells every window that clips or lists changed

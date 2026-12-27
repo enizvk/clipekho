@@ -186,7 +186,7 @@ impl History {
     }
 
     fn extra(&self, s: &Settings, now: i64) -> Vec<i64> {
-        let mut room = s.max.map_or(usize::MAX, |m| m as usize);
+        let mut room = s.max as usize;
         self.clips.iter().filter(|e| {
             if self.stale(&e.meta, s, now) { return true; }
             if kept(&e.meta) { return false; }

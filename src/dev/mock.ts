@@ -6,10 +6,10 @@ import type { MenuItem, Range, Row, Settings, Start } from '../api';
 
 const NOW = Date.now(), MIN = 60_000;
 export const defaults: Settings = {
-  style: 'list', dense: false, preview: false, openAt: 'center', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new',
+  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new',
   direct: true, pasteAs: 'original', interval: 250, login: false, tray: true, paused: false, keys: { open: 'mod+shift+v', reset: 'mod+r' }, quickKey: 'mod', formatKey: 'shift',
-  keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', updates: 'off',
-  exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: true }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 50 } },
+  keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', updates: 'auto',
+  exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: false }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 50 } },
 };
 const row = (id: number, age: number, r: Partial<Row>): Row => ({
   id, kind: 'text', text: '', title: null, secret: null, app: 'Notes', appId: 'com.apple.Notes', at: NOW - age * MIN, expires: null, pinned: false, list: null, files: [], size: 120, width: 0, height: 0, rich: false, code: false, ...r,
@@ -69,7 +69,7 @@ export function install(os: Start['os'] = 'mac') {
       case 'remove_list': lists = lists.filter(l => l.id !== a.id); void emit('clips'); return;
       case 'would_clear': return a.ranges.map((r: Range) => inside(r).length);
       case 'clear': { const gone = inside(a.range); clips = clips.filter(c => !gone.includes(c)); void emit('clips'); return; }
-      case 'would_trim': { const n = clips.filter(c => !c.pinned && !c.list).length; return a.settings.max && a.settings.max < n ? n - a.settings.max : 0; }
+      case 'would_trim': { const n = clips.filter(c => !c.pinned && !c.list).length; return a.settings.max < n ? n - a.settings.max : 0; }
       case 'set_settings': settings = a.settings; void emit('settings', settings); return 0;
       case 'tidy_pattern': if (/^[*?.\s]*$/.test(a.pattern)) throw 'This matches everything. Make it more specific.'; return /[*.]/.test(a.pattern) ? a.pattern.trim() : `*.${a.pattern.trim()}`;
       case 'which_pattern': return a.patterns.find((p: string) => a.name.toLowerCase().endsWith(p.toLowerCase().replace('*', ''))) ?? null;

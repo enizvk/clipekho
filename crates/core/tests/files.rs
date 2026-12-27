@@ -1,6 +1,6 @@
 use std::fs;
 
-use ekclip_core::files::{Look, look, picture, thumb};
+use clipekho_core::files::{Look, look, picture, thumb};
 
 fn dir() -> tempfile::TempDir { tempfile::tempdir().unwrap() }
 fn png(w: u32, h: u32) -> Vec<u8> {

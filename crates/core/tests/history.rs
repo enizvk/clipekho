@@ -1,6 +1,6 @@
-use ekclip_core::history::{Captured, Clear, History, Query, UNDO_MS};
-use ekclip_core::settings::{Period, Secrets, Settings, Unit};
-use ekclip_core::{Error, Key, Kind, Payload};
+use clipekho_core::history::{Captured, Clear, History, Query, UNDO_MS};
+use clipekho_core::settings::{OpenAt, Period, Secrets, Settings, Unit, Updates};
+use clipekho_core::{Error, Key, Kind, Payload};
 use tempfile::TempDir;
 
 const MIN: i64 = 60_000;
@@ -156,7 +156,7 @@ fn old_clips_expire_but_pinned_and_listed_ones_stay() {
 #[test]
 fn the_oldest_clips_go_first_when_over_the_limit() {
     let mut b = new();
-    b.h.set_settings(Settings { max: Some(2), ..Default::default() }, NOW).unwrap();
+    b.h.set_settings(Settings { max: 2, ..Default::default() }, NOW).unwrap();
     let first = b.h.add(cap("1"), NOW).unwrap().unwrap();
     b.h.toggle_pin(first).unwrap();
     for i in 2..=4 { b.h.add(cap(&i.to_string()), NOW + i).unwrap(); }
@@ -170,8 +170,8 @@ fn a_new_limit_reports_what_it_would_delete() {
     for i in 0..5 { b.h.add(cap(&i.to_string()), NOW - i * DAY).unwrap(); }
     let s = Settings { keep: Some(Period { n: 36, unit: Unit::Hours }), ..Default::default() };
     assert_eq!(b.h.would_trim(&s, NOW), 3);
-    assert_eq!(b.h.would_trim(&Settings { max: Some(1), ..Default::default() }, NOW), 4);
-    assert_eq!(b.h.would_trim(&Settings { keep: None, max: None, ..Default::default() }, NOW), 0);
+    assert_eq!(b.h.would_trim(&Settings { max: 1, ..Default::default() }, NOW), 4);
+    assert_eq!(b.h.would_trim(&Settings { keep: None, max: 100_000, ..Default::default() }, NOW), 0);
     assert_eq!(texts(&b.h, "").len(), 5, "asking deletes nothing");
     b.h.set_settings(s, NOW).unwrap();
     assert_eq!(texts(&b.h, "").len(), 2);
@@ -181,8 +181,8 @@ fn a_new_limit_reports_what_it_would_delete() {
 fn settings_out_of_range_are_refused() {
     let mut b = new();
     for s in [
-        Settings { max: Some(0), ..Default::default() },
-        Settings { max: Some(100_001), ..Default::default() },
+        Settings { max: 0, ..Default::default() },
+        Settings { max: 100_001, ..Default::default() },
         Settings { keep: Some(Period { n: 0, unit: Unit::Days }), ..Default::default() },
         Settings { keep: Some(Period { n: 1000, unit: Unit::Days }), ..Default::default() },
         Settings { interval: 10, ..Default::default() },
@@ -193,7 +193,7 @@ fn settings_out_of_range_are_refused() {
 #[test]
 fn settings_survive_a_restart() {
     let mut b = new();
-    let s = Settings { max: Some(250), dense: false, ..Default::default() };
+    let s = Settings { max: 250, dense: false, ..Default::default() };
     b.h.set_settings(s.clone(), NOW).unwrap();
     assert_eq!(reopen(b).h.settings(), &s);
 }
@@ -360,4 +360,17 @@ fn the_image_filter_also_finds_image_files() {
     let names = |k| b.h.query(&Query { kind: Some(k), ..Default::default() }).iter().map(|m| m.files[0].clone()).collect::<Vec<_>>();
     assert_eq!(names(Kind::Image), ["/a/Beach.JPG"]);
     assert_eq!(names(Kind::File).len(), 2);
+}
+
+#[test]
+fn a_new_install_updates_itself_and_reopens_where_it_was() {
+    let s = Settings::default();
+    assert_eq!((s.updates, s.open_at, s.max), (Updates::Auto, OpenAt::Last, 5000));
+}
+
+#[test]
+fn an_old_unlimited_history_becomes_the_largest_limit() {
+    let mut v = serde_json::to_value(Settings::default()).unwrap();
+    v["max"] = serde_json::Value::Null;
+    assert_eq!(serde_json::from_value::<Settings>(v).unwrap().max, 100_000);
 }

@@ -1,0 +1,84 @@
+use std::fs;
+use std::sync::atomic::{AtomicBool, AtomicI64};
+use std::sync::{Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use ekclip_core::history::History;
+use ekclip_core::rules::Filter;
+use ekclip_core::settings::Settings;
+use ekclip_core::{Error, Key};
+use ekclip_platform::{self as os, Board};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::panel::{Glide, Grip};
+
+pub struct Shared {
+    history: Mutex<History>,
+    pub filter: Mutex<Filter>,
+    /// The app that gets the paste
+    pub target: Mutex<Option<os::App>>,
+    /// Change number of our own last write, so we don't capture it
+    pub own: AtomicI64,
+    /// Something was copied since the panel was last open
+    pub has_new: AtomicBool,
+    pub dragging: AtomicBool,
+    pub resizing: Mutex<Option<Grip>>,
+    pub menu_open: AtomicBool,
+    pub glide: Mutex<Glide>,
+}
+
+pub fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64) }
+
+pub fn shared(app: &AppHandle) -> State<'_, Shared> { app.state::<Shared>() }
+
+pub fn home(app: &AppHandle) -> String { app.path().home_dir().map(|p| p.display().to_string()).unwrap_or_default() }
+
+/// Debug builds can use a private clipboard, so testing leaves the real one alone.
+pub fn board() -> Board {
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    if let Ok(name) = std::env::var("EKCLIP_BOARD") { return Board::named(&name); }
+    Board::system()
+}
+
+impl Shared {
+    pub fn open(app: &AppHandle) -> Result<Self, String> {
+        let mut dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        if cfg!(debug_assertions) { dir.push("dev"); }
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+        }
+        let db = dir.join("history.db");
+        let key = key(app, &dir, db.exists())?;
+        let history = History::open(&db, &key).map_err(|e| match e {
+            Error::WrongKey => "The stored encryption key doesn't match this history. Nothing was changed.".into(),
+            e => e.to_string(),
+        })?;
+        let filter = Filter::new(&history.settings().exclusions, &home(app)).map_err(|e| e.to_string())?;
+        Ok(Self {
+            history: Mutex::new(history), filter: Mutex::new(filter), target: Mutex::new(None), own: AtomicI64::new(-1),
+            has_new: AtomicBool::new(true), dragging: AtomicBool::new(false), resizing: Mutex::new(None), menu_open: AtomicBool::new(false), glide: Mutex::default(),
+        })
+    }
+
+    pub fn history(&self) -> MutexGuard<'_, History> { self.history.lock().unwrap_or_else(|e| e.into_inner()) }
+    pub fn settings(&self) -> Settings { self.history().settings().clone() }
+}
+
+fn key(app: &AppHandle, dir: &std::path::Path, has_history: bool) -> Result<Key, String> {
+    let service = &app.config().identifier;
+    // Every debug rebuild looks like a new app to the Keychain, so debug data uses a key file
+    let file = dir.join("dev.key");
+    let found = if cfg!(debug_assertions) { fs::read(&file).ok() } else { os::load_key(service).map_err(|e| format!("The encryption key could not be read: {e}"))? };
+    if let Some(k) = found { return <[u8; 32]>::try_from(k).map(Key::from).map_err(|_| "The stored encryption key is damaged.".into()); }
+    // A new key would make the old history unreadable for good, so never replace it silently
+    if has_history { return Err("The encryption key is missing, so the history can't be read. Nothing was changed.".into()); }
+    let k = Key::random();
+    if cfg!(debug_assertions) { fs::write(&file, k.bytes()).map_err(|e| e.to_string())? } else { os::save_key(service, k.bytes())? }
+    Ok(k)
+}
+
+/// Tells every window that clips or lists changed
+pub fn clips_changed(app: &AppHandle) { let _ = app.emit("clips", ()); }

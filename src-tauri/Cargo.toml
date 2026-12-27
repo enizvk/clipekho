@@ -1,0 +1,25 @@
+[package]
+name = "ekclipboard"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[features]
+default = ["bundled"]
+bundled = ["ekclip-core/bundled"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ekclip-core = { path = "../crates/core", default-features = false }
+ekclip-platform = { path = "../crates/platform" }
+serde.workspace = true
+serde_json = "1"
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"

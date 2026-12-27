@@ -1,0 +1,123 @@
+/* What the app adds on top of shelf.css: each part is its own OS window */
+html, body, #root { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; -webkit-user-select: none; cursor: default; }
+input, textarea, .preview .body { user-select: text; -webkit-user-select: text; }
+/* The window has the blur, the shadow and the position */
+.shelf, .shelf[data-place] { inset: 0; margin: 0; max-width: none !important; translate: none; box-shadow: inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--glass) 72%, transparent); transition: none; }
+.body.fill img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--r-card) - 5px); }
+.preview .body.fill img { object-fit: contain; }
+.item .thumb img { width: 100%; height: 100%; object-fit: cover; }
+img.app { background: none; border-radius: 0; }
+.gap { flex: none; }
+.track { scroll-behavior: auto; }
+.error { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: 12px; padding: 9px 12px; border-radius: var(--r-ctl); background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--lift); color: light-dark(#b3261e, #ff8a80); }
+
+[data-page]:not([data-page="shelf"], [data-page="toast"]) body { background: var(--card); }
+[data-page="settings"] .settings { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+[data-page="settings"] .settings nav { padding-top: 14px; }
+[data-os="mac"][data-page="settings"] .settings { grid-template-rows: auto minmax(0, 1fr); }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.titlebar img { width: 20px; height: 20px; }
+@media (max-width: 560px) { [data-os="mac"][data-page="settings"] .settings { grid-template-rows: auto auto minmax(0, 1fr); } }
+.settings .problem { margin: 0 0 12px; color: light-dark(#b3261e, #ff8a80); }
+
+.ask { width: 100%; height: 100%; box-sizing: border-box; border-radius: 0 !important; box-shadow: none; animation: none; display: flex; flex-direction: column; }
+.ask .end { margin-top: auto; padding-top: 14px; }
+.ask .also { box-shadow: none; border-top: 1px solid var(--line); }
+.ask .line { height: 34px; padding: 0 11px; border: 0; border-radius: var(--r-ctl); background: var(--well-hover); font-size: 14px; outline-offset: 0; }
+.ask textarea { flex: 1; resize: none; padding: 11px 13px; border: 0; border-radius: var(--r-ctl); background: var(--well-hover); color: var(--ink); font: 13px/1.5 var(--mono); }
+.ask .bad { margin: 8px 0 0; color: light-dark(#b3261e, #ff8a80); }
+.ask .colors { display: flex; gap: 6px; margin-top: 12px; }
+.ask .colors input { appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 3px solid var(--card); }
+.ask .colors input:checked { box-shadow: 0 0 0 2px var(--accent); }
+
+.toast { position: absolute; top: 8px; left: 50%; translate: -50%; max-width: 420px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 9px 16px; border-radius: 19px; background: var(--card); color: var(--ink); font: 13px/1.4 var(--font); box-shadow: 0 0 0 1px var(--line), 0 4px 12px rgb(0 0 0 / .3); animation: pop .2s var(--out); }
+
+/* The window decides the height, the clips take what is left */
+.shelf { display: flex; flex-direction: column; }
+.shelf[data-style] .stage { flex: 1; height: auto; min-height: 0; }
+.shelf[data-style="list"] :is(.clips, .preview) { min-height: 0; }
+/* One row at every width, so resizing never changes the height */
+.shelf[data-style="cards"] .bar { grid-template-columns: minmax(0, 1fr) minmax(160px, 380px) minmax(max-content, 1fr); gap: 12px; }
+.shelf[data-style="cards"] .find { grid-column: 2; }
+.shelf[data-style="cards"] .lists { grid-row: 1; }
+.shelf[data-style="cards"] .tools { grid-row: 1; grid-column: 3; margin-right: 36px; }
+/* No lists yet: a single "History" tab says nothing */
+.shelf[data-style="list"][data-tabs="false"] .find { grid-column: 1; }
+.shelf[data-style="list"][data-tabs="false"] .tools { grid-row: 1; grid-column: 2; }
+
+.badge { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--b); color: #fff; font: 700 13px/1 var(--font); letter-spacing: -.02em; white-space: nowrap; }
+.badge[data-len="3"] { font-size: 10.5px; }
+.shelf[data-dense="true"] .item .badge { font-size: 9.5px; }
+.shelf[data-dense="true"] .item .badge[data-len="3"] { font-size: 7.5px; letter-spacing: -.04em; }
+.shelf[data-dense="true"] .item .thumb { width: 20px; height: 20px; }
+.item .app { margin-left: 2px; }
+
+.body.file .badge { width: 32px; height: 32px; margin-bottom: 8px; border-radius: 7px; }
+.body.file > .ico { display: block; width: 28px; height: 28px; margin-bottom: 8px; color: var(--muted); }
+.body.file :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body.file.pic { display: flex; flex-direction: column; padding: 6px 6px 0; }
+.body.file.pic img { flex: 1; min-height: 0; width: 100%; object-fit: cover; border-radius: calc(var(--r-card) - 5px); margin-bottom: 6px; }
+.body.file.pic > :is(b, small) { padding: 0 6px; }
+.shelf[data-dense="true"] .body.file :is(.badge, .ico) { width: 24px; height: 24px; margin-bottom: 5px; font-size: 10px; }
+.shelf[data-dense="true"] .body.file.pic small { display: none; }
+
+/* Preview of a file: content on top, where it lives below */
+.shelf .body.full-file { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.full-file .content { flex: 1; min-height: 0; display: flex; overflow: auto; }
+.full-file .content img { width: 100%; height: 100%; padding: 8px; object-fit: contain; }
+.full-file pre { margin: 0; padding: 12px 13px; font: calc(12px + var(--more, 0px))/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.full-file .content p { margin: auto; color: var(--muted); }
+.full-file .where { flex: none; max-height: 40%; overflow-y: auto; padding: 9px 12px 3px; border-top: 1px solid var(--line); font-size: calc(12.5px + var(--more, 0px)); line-height: 1.4; }
+.full-file .where > div { display: flex; gap: 9px; align-items: center; padding: 2px 0; }
+.full-file .where .badge { flex: none; width: 24px; height: 24px; border-radius: 5px; font-size: 10px; }
+.full-file .where .badge[data-len="3"] { font-size: 8.5px; }
+.full-file .where b { display: block; }
+/* A copied image fills the pane too, not just the top of it */
+.shelf .preview .body.fill { flex: 1; height: auto; min-height: 0; padding: 8px; overflow: hidden; }
+
+/* Hints cover the whole top bar, so nothing half hidden shows next to them. "Undo" covers only the search. */
+.bar, .find.undo { position: relative; }
+.find { grid-row: 1; }
+.shelf[data-style="list"] .find { grid-column: 1 / 3; }
+.search { container-type: inline-size; }
+@container (max-width: 270px) { .search .tip { display: none; } }
+.find .hints { left: 12px; right: 12px; top: 0; translate: none; min-width: 0; max-width: none; height: auto; min-height: 100%; padding: 6px 14px; flex-wrap: wrap; gap: 4px 14px; }
+.find.undo .hints { left: 0; right: 0; }
+
+/* Sides and corners to drag */
+.grip { position: absolute; z-index: 7; touch-action: none; }
+.grip:is([data-edge="e"], [data-edge="w"]) { top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.grip:is([data-edge="n"], [data-edge="s"]) { left: 0; right: 0; height: 6px; cursor: ns-resize; }
+.grip[data-edge*="e"] { right: 0; } .grip[data-edge*="w"] { left: 0; } .grip[data-edge*="n"] { top: 0; } .grip[data-edge*="s"] { bottom: 0; }
+.grip:is([data-edge="se"], [data-edge="nw"]) { width: 16px; height: 16px; cursor: nwse-resize; }
+.grip:is([data-edge="sw"], [data-edge="ne"]) { width: 16px; height: 16px; cursor: nesw-resize; }
+
+/* Always there when there is more to see. Kept clear of the resize handle. */
+/* --bar is the empty space on each side of the line. No transition: the Mac web view gets stuck on it. */
+.shelf .track { scrollbar-width: auto; --bar: 4px; }
+.shelf .track[data-moving] { --bar: 2px; }
+.shelf ::-webkit-scrollbar { width: 10px; height: 10px; }
+.shelf ::-webkit-scrollbar-thumb { border: var(--bar) solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--muted) 55%, transparent) content-box; }
+.shelf ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); border-width: 2px; }
+.shelf ::-webkit-scrollbar-track { background: none; }
+.shelf ::-webkit-scrollbar-track:horizontal { margin-inline: 12px; }
+.shelf .lists::-webkit-scrollbar { display: none; }
+/* Both groups keep the same width, so pinned and other clips line up */
+.shelf[data-style="list"] .track { scrollbar-gutter: stable; padding-right: 0; }
+.shelf[data-style="list"][data-preview="false"] .clips { margin-right: 6px; }
+
+/* Motion. The preview grows in step with the window, see GLIDE in panel.rs */
+.shelf .preview { display: flex; visibility: hidden; flex: 0 0 0; margin: 4px 0; opacity: 0; transition: flex-basis .24s cubic-bezier(.215, .61, .355, 1), margin .24s, opacity .16s, visibility 0s .24s; }
+.shelf[data-style="list"][data-preview="true"] .preview { visibility: visible; flex-basis: 46%; margin-inline: 5px 8px; opacity: 1; transition-delay: 0s, 0s, .05s, 0s; }
+.shelf .preview .shown { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 236px; animation: show .16s ease-out; }
+@keyframes show { from { opacity: .25; } }
+@keyframes appear { from { opacity: 0; } }
+.item { transition: height .22s var(--out), opacity .12s, transform .2s var(--out), background-color .12s, box-shadow .12s; }
+.search { position: relative; transition: background-color .15s; }
+.search .tip { position: absolute; right: 11px; pointer-events: none; transition: opacity .15s; }
+.search input:not(:placeholder-shown) ~ .tip { display: inline; opacity: 0; }
+.none { animation: appear .2s ease-out; }
+.error { animation: pop .16s var(--out); }
+
+.shelf { font-size: calc(13px + var(--more, 0px)); }
+.shelf[data-style] .item.gone { height: 0; }

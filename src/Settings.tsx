@@ -1,0 +1,283 @@
+import { useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
+import logo from '../src-tauri/icons/128x128.png';
+import { api, type Exclusions, type Hold, type RuleKind, type Settings, type Start, type Unit } from './api';
+import { plural } from './format';
+import { ACTIONS, comboOf, problem, show } from './keys';
+import { KINDS } from './menus';
+import { Ico, vars } from './ui';
+
+type Save = (p: Partial<Settings>) => Promise<boolean>;
+interface PageProps { s: Settings; save: Save; start: Start }
+
+const PAGES: Record<string, [icon: string, page: (p: PageProps) => React.ReactNode]> = {
+  Appearance: ['image', Appearance], General: ['gear', General], Shortcuts: ['keys', Shortcuts], History: ['text', History],
+  Exclusions: ['block', ExclusionsPage], Privacy: ['lock', Privacy], Updates: ['update', Updates],
+};
+
+export function SettingsWindow({ start }: { start: Start }) {
+  const [s, setS] = useState(start.settings);
+  const [page, setPage] = useState('Appearance');
+  const [bad, setBad] = useState('');
+  useEffect(() => { const p = listen<Settings>('settings', e => setS(e.payload)); return () => { void p.then(f => f()); }; }, []);
+  const save: Save = async p => {
+    try { const next = { ...s, ...p }; await api.setSettings(next); setS(next); setBad(''); return true; }
+    catch (e) { setBad(String(e)); return false; }
+  };
+  const Page = PAGES[page]![1];
+  return <section className="settings" aria-label="Settings">
+    {/* The window buttons keep their size, so the title has to undo the zoom */}
+    {start.os === 'mac' && <header className="titlebar" style={{ height: 2800 / s.scale }} onPointerDown={e => { if (e.button === 0) { e.preventDefault(); void api.drag(); } }}><img alt="" src={logo} draggable={false} />Clipekho Settings</header>}
+    <nav role="tablist">{Object.entries(PAGES).map(([n, [icon]]) => <button key={n} role="tab" aria-selected={n === page} onClick={() => { setPage(n); setBad(''); }}><Ico n={icon} />{n}</button>)}</nav>
+    <div className="pane" key={page}><h2>{page}</h2>{bad && <p className="problem" role="alert">{bad}</p>}<Page s={s} save={save} start={start} /></div>
+  </section>;
+}
+
+function Line({ name, note, bad, children }: { name: string; note?: React.ReactNode; bad?: string; children?: React.ReactNode }) {
+  return <div className="row"><div><b>{name}</b>{note && <p>{note}</p>}{bad && <p className="err" role="alert">{bad}</p>}</div>{children}</div>;
+}
+function Pick<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: Record<string, string> | [string, string][]; onChange: (v: T) => void }) {
+  return <select aria-label={name} value={value} onChange={e => onChange(e.target.value as T)}>{(Array.isArray(options) ? options : Object.entries(options)).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>;
+}
+const Switch = ({ name, on, onChange }: { name: string; on: boolean; onChange: (v: boolean) => void }) => <input type="checkbox" className="switch" aria-label={name} checked={on} onChange={e => onChange(e.target.checked)} />;
+
+function Appearance({ s, save, start }: PageProps) {
+  return <>
+    <Line name="Style" note="Cards show more of each clip. Drag the sides of the panel to resize it."><Pick name="Style" value={s.style} options={{ cards: 'Cards', list: 'List' }} onChange={style => save({ style })} /></Line>
+    <Line name="Open at" note="Drag the panel by its top bar to move it."><Pick name="Open at" value={s.openAt} options={{ last: 'Last position', cursor: 'Near cursor', center: 'Screen center', top: 'Screen top', bottom: 'Screen bottom' }} onChange={openAt => save({ openAt })} /></Line>
+    <Line name="Condensed" note="Smaller items, so more fit on screen."><Switch name="Condensed" on={s.dense} onChange={dense => save({ dense })} /></Line>
+    <Line name="Font size" note="Text in the panel only."><Pick name="Font size" value={String(s.fontSize)} options={[11, 12, 13, 14, 15, 16, 17, 18, 20].map(n => [String(n), n === 15 ? '15 px (normal)' : `${n} px`])} onChange={v => save({ fontSize: +v })} /></Line>
+    <Line name="Interface size" note="Makes text, icons and the panel smaller or bigger."><Pick name="Interface size" value={String(s.scale)} options={[80, 90, 100, 110, 125, 150, 175].map(n => [String(n), n === 100 ? '100% (normal)' : `${n}%`])} onChange={v => save({ scale: +v })} /></Line>
+    <Line name="App icons" note="Show which app each clip came from."><Switch name="App icons" on={s.appIcons} onChange={appIcons => save({ appIcons })} /></Line>
+    <Line name="File icons and thumbnails" note="Show the type of each file, and a small picture for images."><Switch name="File icons and thumbnails" on={s.fileIcons} onChange={fileIcons => save({ fileIcons })} /></Line>
+    <Line name="Pinned clips" note="They stay in view while you scroll. With cards, top is left and bottom is right."><Pick name="Pinned clips" value={s.pinsAt} options={{ top: 'Top', bottom: 'Bottom' }} onChange={pinsAt => save({ pinsAt })} /></Line>
+    <Line name="Line next to pinned clips"><Switch name="Line next to pinned clips" on={s.pinLine} onChange={pinLine => save({ pinLine })} /></Line>
+    <Line name="Theme"><Pick name="Theme" value={s.theme} options={{ system: 'Match system', light: 'Light', dark: 'Dark' }} onChange={theme => save({ theme })} /></Line>
+    <Line name="Accent color" note={`Follows ${start.os === 'mac' ? 'macOS' : 'Windows'}.`}><i className="dot" style={{ ...vars({ '--c': 'var(--accent)' }), width: 18, height: 18 }} /></Line>
+  </>;
+}
+
+function General({ s, save, start }: PageProps) {
+  const mac = start.os === 'mac';
+  const [allowed, setAllowed] = useState(start.canPaste);
+  return <>
+    <Line name="When opening" note="The view is your search, list, type filter and selected clip."><Pick name="When opening" value={s.onOpen} options={{ new: 'Reset view on new item', always: 'Always reset view', keep: 'Keep last view' }} onChange={onOpen => save({ onOpen })} /></Line>
+    <Line name="Paste directly" note="Paste into the app you were using. When off, the clip is only copied."><Switch name="Paste directly" on={s.direct} onChange={direct => save({ direct })} /></Line>
+    {mac && s.direct && !allowed && <Line name="Accessibility access" note="macOS needs your permission before this app can paste for you."><button className="key" onClick={() => void api.allowPaste().then(setAllowed)}>Allow…</button></Line>}
+    <Line name="When pasting text" note={`${show(`${s.formatKey}+enter`, start.os)} pastes the other way.`}><Pick name="When pasting text" value={s.pasteAs} options={{ original: 'Paste as original text', plain: 'Paste as plain text' }} onChange={pasteAs => save({ pasteAs })} /></Line>
+    <Line name="Check the clipboard every" note="Shorter catches quick copies in a row. Longer uses less energy."><Pick name="Check the clipboard every" value={String(s.interval)} options={[['250', '0.25 seconds'], ['500', '0.5 seconds'], ['1000', '1 second'], ['2000', '2 seconds']]} onChange={v => save({ interval: +v })} /></Line>
+    <Line name="Start at login"><Switch name="Start at login" on={s.login} onChange={login => save({ login })} /></Line>
+    <Line name={mac ? 'Show icon in the menu bar' : 'Show icon in the taskbar'} note="When hidden, use the shortcut, or open the app again to get to Settings."><Switch name="Show icon" on={s.tray} onChange={tray => save({ tray })} /></Line>
+    <SettingsFile save={save} />
+  </>;
+}
+
+function SettingsFile({ save }: { save: Save }) {
+  const [found, setFound] = useState<{ settings: Settings; deletes: number } | null>(null);
+  const [bad, setBad] = useState('');
+  return <>
+    <Line name="Settings file" note="Move your settings to another computer. The file holds your exclusion rules as readable text, but no clips." bad={bad}>
+      <button className="key" onClick={() => void api.exportSettings()}>Export…</button>
+      <button className="key" onClick={() => { setBad(''); setFound(null); api.readSettingsFile().then(setFound).catch(e => setBad(String(e))); }}>Import…</button>
+    </Line>
+    {found && <div className="clear"><div className="go">
+      <span>Replace all your settings?{found.deletes > 0 && ` The new limits also delete ${plural(found.deletes, 'clip', 'clips')}.`}</span>
+      <button className={found.deletes ? 'danger' : ''} onClick={() => void save(found.settings).then(ok => { if (ok) setFound(null); })}>{found.deletes ? 'Replace and delete' : 'Replace'}</button>
+      <button onClick={() => setFound(null)}>Cancel</button>
+    </div></div>}
+  </>;
+}
+
+function Shortcuts({ s, save, start }: PageProps) {
+  const os = start.os;
+  const [live, setLive] = useState<string | null>(null);
+  const [bad, setBad] = useState<Record<string, string>>({});
+  const stop = () => { setLive(null); void api.recording(false).catch(() => {}); };
+  // Leaving the page mid-recording must bring the global shortcuts back
+  useEffect(() => () => { void api.recording(false).catch(() => {}); }, []);
+  const row = (a: string) => {
+    const name = ACTIONS[a]![0], combo = s.keys[a];
+    return <div className="row" key={a}>
+      <div><b>{name}</b>{bad[a] && <p className="err" role="alert">{bad[a]}</p>}</div>
+      <button className={`key rec ${combo ? '' : 'unset'} ${live === a ? 'live' : ''}`} aria-label={`${name}: ${show(combo, os) || 'not set'}. Press to record`}
+        onClick={e => { e.currentTarget.focus(); setBad({}); setLive(a); void api.recording(true); }} onBlur={() => { if (live === a) stop(); }}
+        onKeyDown={e => {
+          if (live !== a) return;
+          e.preventDefault(); e.stopPropagation();
+          if (['Meta', 'Control', 'Alt', 'Shift'].includes(e.key)) return;
+          const next = comboOf(e, os), why = next === 'escape' ? '' : problem(next, a, s.keys, s.quickKey, os);
+          stop();
+          if (why) setBad({ [a]: why }); else if (next !== 'escape') void save({ keys: { ...s.keys, [a]: next } });
+        }}>{live === a ? 'Press keys…' : show(combo, os) || 'Record'}</button>
+      <button className="wipe" aria-label={`Remove shortcut for ${name}`} style={{ visibility: combo ? 'visible' : 'hidden' }} onClick={() => void save({ keys: { ...s.keys, [a]: '' } })}><Ico n="x" /></button>
+    </div>;
+  };
+  const main = ['open', 'reset'], rest = Object.keys(ACTIONS).filter(a => !main.includes(a));
+  const hold = (opts: Hold[]) => Object.fromEntries(opts.map(o => [o, `Hold ${show(o, os)}${os === 'mac' ? { mod: ' Command', alt: ' Option', shift: ' Shift' }[o] : ''}`]));
+  return <div id="keys">
+    {main.map(row)}
+    <h3>From any app</h3>{rest.filter(a => ACTIONS[a]![1]).map(row)}
+    <h3>While the panel is open</h3>{rest.filter(a => !ACTIONS[a]![1]).map(row)}
+    <h3>Hold a key</h3>
+    <Line name="Quick paste" note="Hold it to see numbers, then press 1 to 9."><Pick name="Quick paste" value={s.quickKey} options={hold(['mod', 'alt'])} onChange={quickKey => save({ quickKey, formatKey: s.formatKey === quickKey ? 'shift' : s.formatKey })} /></Line>
+    <Line name="Other paste format" note="Hold it while pasting to switch between original and plain text."><Pick name="Other paste format" value={s.formatKey} options={hold(['shift', 'alt'])} onChange={formatKey => save({ formatKey, quickKey: s.quickKey === formatKey ? 'mod' : s.quickKey })} /></Line>
+    <div className="row"><div /><button className="key" onClick={() => { const { keys, quickKey, formatKey } = start.defaults; setBad({}); void save({ keys, quickKey, formatKey }); }}>Restore defaults</button></div>
+  </div>;
+}
+
+const KEEP: Record<string, string> = { 1: '1 day', 7: '7 days', 30: '30 days', 90: '90 days', custom: 'Custom', forever: 'Forever' };
+const MAXES = [100, 250, 500, 1000, 2500, 5000];
+
+function History({ s, save }: PageProps) {
+  const keep = !s.keep ? 'forever' : s.keep.unit === 'days' && KEEP[s.keep.n] ? String(s.keep.n) : 'custom';
+  const max = !s.max ? 'unlimited' : MAXES.includes(s.max) ? String(s.max) : 'custom';
+  return <>
+    <Limit name="Keep clips for" note="Pinned clips and clips in a list are never removed." mode={keep} options={KEEP} s={s} save={save} ask="older than this"
+      n={keep === 'custom' ? s.keep!.n : 45} unit={keep === 'custom' ? s.keep!.unit : 'days'} top={999}
+      make={(m, n, unit) => ({ keep: m === 'forever' ? null : m === 'custom' ? { n, unit: unit! } : { n: +m, unit: 'days' } })} />
+    <Limit name="Maximum clips" note="The oldest clips go first. Pinned clips and clips in a list don't count." mode={max} s={s} save={save} ask="over this limit"
+      options={[...MAXES.map(m => [String(m), m.toLocaleString('en-US')] as [string, string]), ['custom', 'Custom'], ['unlimited', 'Unlimited']]}
+      n={max === 'custom' ? s.max! : 10_000} top={100_000} make={(m, n) => ({ max: m === 'unlimited' ? null : m === 'custom' ? n : +m })} />
+    <Line name="Clear history" note="You choose the period next."><button className="key" onClick={() => void api.dialog('clear')}>Clear…</button></Line>
+  </>;
+}
+
+interface LimitProps { name: string; note: string; mode: string; options: Record<string, string> | [string, string][]; s: Settings; save: Save; ask: string; n: number; unit?: Unit; top: number; make: (mode: string, n: number, unit?: Unit) => Partial<Settings> }
+/** Applies at once unless it would delete clips. Then it asks first. */
+function Limit({ name, note, mode, options, s, save, ask, n, unit, top, make }: LimitProps) {
+  const [next, setNext] = useState({ mode, n, unit });
+  const [doomed, setDoomed] = useState(0);
+  const [done, setDone] = useState('');
+  const valid = next.mode !== 'custom' || (Number.isInteger(next.n) && next.n >= 1 && next.n <= top);
+  const change = async (p: Partial<typeof next>) => {
+    const v = { ...next, ...p };
+    setNext(v); setDoomed(0); setDone('');
+    if (v.mode === 'custom' && !(Number.isInteger(v.n) && v.n >= 1 && v.n <= top)) return;
+    const part = make(v.mode, v.n, v.unit), count = await api.wouldTrim({ ...s, ...part });
+    if (count) setDoomed(count); else void save(part);
+  };
+  return <>
+    <Line name={name} note={note}><Pick name={name} value={next.mode} options={options} onChange={m => void change({ mode: m })} /></Line>
+    <div className="clear">
+      {next.mode === 'custom' && <input type="number" min={1} max={top} step={1} aria-label={`${name}, number`} value={Number.isNaN(next.n) ? '' : next.n} onChange={e => void change({ n: e.target.valueAsNumber })} />}
+      {next.mode === 'custom' && next.unit && <Pick name="Unit" value={next.unit} options={{ hours: 'hours', days: 'days', weeks: 'weeks', months: 'months' }} onChange={u => void change({ unit: u })} />}
+      {!valid && <div className="go"><span>Enter a whole number from 1 to {top.toLocaleString('en-US')}.</span></div>}
+      {doomed > 0 && <div className="go"><span>{plural(doomed, 'clip is', 'clips are')} {ask}.</span>
+        <button className="danger" onClick={() => void save(make(next.mode, next.n, next.unit)).then(ok => { if (ok) { setDone(`Deleted ${plural(doomed, 'clip', 'clips')}`); setDoomed(0); } })}>Apply and delete</button>
+        <button onClick={() => { setNext({ mode, n, unit }); setDoomed(0); }}>Cancel</button></div>}
+      {(done || (next.mode === 'unlimited' && !doomed)) && <div className="go"><span>{done || 'A very large history uses more memory and disk space.'}</span></div>}
+    </div>
+  </>;
+}
+
+const TABS = { apps: 'By app', type: 'By type', content: 'By content', other: 'Other rules' };
+function ExclusionsPage({ s, save, start }: PageProps) {
+  const [tab, setTab] = useState<keyof typeof TABS>('apps');
+  const e = s.exclusions, put = (p: Partial<Exclusions>) => save({ exclusions: { ...e, ...p } });
+  return <>
+    <div className="seg" role="tablist">{(Object.keys(TABS) as (keyof typeof TABS)[]).map(t => <button key={t} role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>{TABS[t]}</button>)}</div>
+    {tab === 'apps' && <ByApp e={e} put={put} />}
+    {tab === 'type' && <ByType e={e} put={put} />}
+    {tab === 'content' && <ByContent e={e} put={put} />}
+    {tab === 'other' && <OtherRules e={e} put={put} mac={start.os === 'mac'} />}
+  </>;
+}
+interface ExProps { e: Exclusions; put: (p: Partial<Exclusions>) => Promise<boolean> }
+
+function Rules<T extends { name: string; on: boolean }>({ all, put, extra }: { all: T[]; put: (all: T[]) => void; extra?: (r: T) => React.ReactNode }) {
+  return <div className="rules">
+    {all.map((r, i) => <div className="rule" key={i}>
+      <input type="checkbox" aria-label={`Use rule ${r.name}`} checked={r.on} onChange={x => put(all.map((o, n) => n === i ? { ...o, on: x.target.checked } : o))} />
+      <div><b>{r.name}</b>{extra?.(r)}</div>
+      <button aria-label={`Remove ${r.name}`} onClick={() => put(all.filter((_, n) => n !== i))}><Ico n="x" /></button>
+    </div>)}
+    {!all.length && <div className="rule">No rules yet</div>}
+  </div>;
+}
+
+function ByApp({ e, put }: ExProps) {
+  const [apps, setApps] = useState<{ id: string; name: string }[]>([]);
+  const [pick, setPick] = useState('');
+  useEffect(() => { void api.runningApps().then(setApps); }, []);
+  const left = apps.filter(a => !e.apps.some(x => x.id.toLowerCase() === a.id.toLowerCase())), chosen = left.find(a => a.id === pick) ?? left[0];
+  return <>
+    <p className="note">Nothing is saved while one of these apps is in front. To add an app, open it first.</p>
+    <Rules all={e.apps} put={a => void put({ apps: a })} />
+    <form className="add" onSubmit={x => { x.preventDefault(); if (chosen) void put({ apps: [...e.apps, { ...chosen, on: true }] }); }}>
+      <Pick name="App" value={chosen?.id ?? ''} options={left.map(a => [a.id, a.name])} onChange={setPick} /><button disabled={!chosen}>Add app</button>
+    </form>
+  </>;
+}
+
+function ByType({ e, put }: ExProps) {
+  const [text, setText] = useState('');
+  const [bad, setBad] = useState('');
+  const [name, setName] = useState('');
+  const [hit, setHit] = useState<string | null>(null);
+  useEffect(() => { void api.whichPattern(e.files, name).then(setHit); }, [name, e.files]);
+  const add = async () => {
+    try {
+      // Commas only, because file names can contain spaces
+      const all = await Promise.all((text.trim() ? text.split(/[,;]/).filter(x => x.trim()) : ['']).map(api.tidyPattern));
+      const files = [...e.files];
+      for (const g of all) if (!files.some(f => f.toLowerCase() === g.toLowerCase())) files.push(g);
+      if (await put({ files })) { setText(''); setBad(''); }
+    } catch (x) { setBad(String(x)); }
+  };
+  return <>
+    <p className="note">Never save copied files with these names or extensions. Use * for any text.</p>
+    <div className="chips">{e.files.map(f => <button key={f} aria-label={`Remove ${f}`} onClick={() => void put({ files: e.files.filter(x => x !== f) })}>{f}<Ico n="x" /></button>)}{!e.files.length && <span>No file types excluded</span>}</div>
+    <form className="add" onSubmit={x => { x.preventDefault(); void add(); }}>
+      <input placeholder="*.jpg, *.png, draft-*" aria-label="File types to exclude" spellCheck={false} value={text} onChange={x => setText(x.target.value)} /><button>Add</button>{bad && <p className="bad" role="alert">{bad}</p>}
+    </form>
+    {e.files.length > 0 && <div className="add"><input placeholder="Try a file name, such as Photo.JPG" aria-label="Try a file name" spellCheck={false} value={name} onChange={x => setName(x.target.value)} /><span id="ex-result" role="status">{name.trim() && (hit ? `Skipped by ${hit}` : 'Saved')}</span></div>}
+    <p className="note gap">Never save these types at all. Use Images for pictures copied from a web page, because they have no file name.</p>
+    <div className="chips">{KINDS.map(([k, n]) => <button key={k} className="kind" aria-pressed={e.kinds.includes(k)} onClick={() => void put({ kinds: e.kinds.includes(k) ? e.kinds.filter(x => x !== k) : [...e.kinds, k] })}>{n}</button>)}</div>
+  </>;
+}
+
+const TYPES: Record<RuleKind, [string, string]> = { path: ['Folder path', '~/Downloads/Private'], text: ['Text contains', 'confidential'], regex: ['Text pattern (regex)', '^\\d{6}$'], format: ['Clipboard type', 'com.example.type'] };
+function ByContent({ e, put }: ExProps) {
+  const [kind, setKind] = useState<RuleKind>('path');
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  return <>
+    <p className="note">Skip clips by folder, text, or clipboard type. This also works for apps in the background.</p>
+    <Rules all={e.content} put={c => void put({ content: c })} extra={r => <><small>{TYPES[r.kind][0]}</small><code>{r.value}</code></>} />
+    <form className="add" onSubmit={x => { x.preventDefault(); void put({ content: [...e.content, { on: true, name: name.trim() || TYPES[kind][0], kind, value: value.trim() }] }).then(ok => { if (ok) { setName(''); setValue(''); } }); }}>
+      <Pick name="Rule type" value={kind} options={Object.fromEntries(Object.entries(TYPES).map(([k, [n]]) => [k, n]))} onChange={setKind} />
+      <input placeholder="Name" aria-label="Rule name" value={name} onChange={x => setName(x.target.value)} />
+      <input id="ex-value" aria-label="Value to match" spellCheck={false} placeholder={TYPES[kind][1]} value={value} onChange={x => setValue(x.target.value)} /><button>Add rule</button>
+    </form>
+  </>;
+}
+
+function OtherRules({ e, put, mac }: ExProps & { mac: boolean }) {
+  const o = e.other, set = (p: Partial<typeof o>) => void put({ other: { ...o, ...p } });
+  return <>
+    <p className="note">Clips that match a switched-on rule are not saved.</p>
+    <Line name="Private clips" note="Marked as private by a password manager."><Switch name="Private clips" on={o.concealed} onChange={concealed => set({ concealed })} /></Line>
+    <Line name="Temporary clips" note="Marked as temporary or created by a tool, not by you."><Switch name="Temporary clips" on={o.transient} onChange={transient => set({ transient })} /></Line>
+    <Line name="Blank text" note="Only spaces or empty lines."><Switch name="Blank text" on={o.blank} onChange={blank => set({ blank })} /></Line>
+    {mac && <Line name="Clips from other devices" note="Copied on your iPhone, iPad or another Mac."><Switch name="Clips from other devices" on={o.remote} onChange={remote => set({ remote })} /></Line>}
+    <Line name="Text shorter than"><Pick name="Text shorter than" value={String(o.min)} options={[['0', 'No limit'], ['2', '2 characters'], ['3', '3 characters'], ['5', '5 characters']]} onChange={v => set({ min: +v })} /></Line>
+    <Line name="Clips larger than"><Pick name="Clips larger than" value={String(o.max)} options={[['10', '10 MB'], ['50', '50 MB'], ['200', '200 MB'], ['0', 'No limit']]} onChange={v => set({ max: +v })} /></Line>
+  </>;
+}
+
+function Privacy({ s, save, start }: PageProps) {
+  return <>
+    <Line name="Passwords, keys and card numbers" note="Known formats are hidden on the card, then deleted after the time you choose."><Pick name="Secrets" value={s.secrets} options={{ minutes: 'Delete after 10 min', hour: 'Delete after 1 hour', never: 'Never save' }} onChange={secrets => save({ secrets })} /></Line>
+    <Line name="Encryption" note={`Every clip is encrypted. The key is in ${start.os === 'mac' ? 'your Keychain' : 'Windows Credential Manager'}.`}><Ico n="lock" /></Line>
+    <Line name="Network" note="This version never goes online. Links open in your browser only when you choose Open link."><Ico n="check" /></Line>
+    {start.damaged > 0 && <Line name="Damaged clips" note={`${plural(start.damaged, 'clip', 'clips')} could not be opened and ${start.damaged === 1 ? 'is' : 'are'} not shown.`} />}
+  </>;
+}
+
+function Updates({ s, save, start }: PageProps) {
+  const [status, setStatus] = useState('Not checked yet');
+  return <>
+    <Line name="Install updates" note="Automatic updates start working once releases have a home."><Pick name="Install updates" value={s.updates} options={{ off: 'Only when I check', ask: 'Ask me first', auto: 'Automatically' }} onChange={updates => save({ updates })} /></Line>
+    <Line name={`Version ${start.version}`} note={status}><button className="key" onClick={() => { setStatus('Checking…'); api.checkUpdates().then(() => setStatus('Up to date')).catch(e => setStatus(String(e))); }}>Check now</button></Line>
+  </>;
+}

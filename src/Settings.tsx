@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import logo from '../src-tauri/icons/128x128.png';
-import { api, type Exclusions, type Hold, type RuleKind, type Settings, type Start, type Unit } from './api';
+import { api, type Exclusions, type Hold, type RuleKind, type Settings, type Site, type Start, type Unit } from './api';
 import { plural } from './format';
 import { ACTIONS, comboOf, problem, show } from './keys';
 import { KINDS } from './menus';
@@ -12,7 +12,7 @@ interface PageProps { s: Settings; save: Save; start: Start }
 
 const PAGES: Record<string, [icon: string, page: (p: PageProps) => React.ReactNode]> = {
   Appearance: ['image', Appearance], General: ['gear', General], Shortcuts: ['keys', Shortcuts], History: ['text', History],
-  Exclusions: ['block', ExclusionsPage], Privacy: ['lock', Privacy], Updates: ['update', Updates],
+  Exclusions: ['block', ExclusionsPage], Privacy: ['lock', Privacy], Updates: ['update', Updates], About: ['info', About],
 };
 
 export function SettingsWindow({ start }: { start: Start }) {
@@ -269,15 +269,29 @@ function Privacy({ s, save, start }: PageProps) {
   return <>
     <Line name="Passwords, keys and card numbers" note="Known formats are hidden on the card, then deleted after the time you choose."><Pick name="Secrets" value={s.secrets} options={{ minutes: 'Delete after 10 min', hour: 'Delete after 1 hour', never: 'Never save' }} onChange={secrets => save({ secrets })} /></Line>
     <Line name="Encryption" note={`Every clip is encrypted. The key is in ${start.os === 'mac' ? 'your Keychain' : 'Windows Credential Manager'}.`}><Ico n="lock" /></Line>
-    <Line name="Network" note="This version never goes online. Links open in your browser only when you choose Open link."><Ico n="check" /></Line>
+    <Line name="Network" note="Only used to check GitHub for updates, as set under Updates. Links open in your browser only when you click one."><Ico n="check" /></Line>
     {start.damaged > 0 && <Line name="Damaged clips" note={`${plural(start.damaged, 'clip', 'clips')} could not be opened and ${start.damaged === 1 ? 'is' : 'are'} not shown.`} />}
+  </>;
+}
+
+function About({ start }: PageProps) {
+  const link = (text: string, page: Site) => <button className="key" onClick={() => void api.openPage(page)}>{text}</button>;
+  return <>
+    <Line name="Clipekho" note={`Version ${start.version}`}><img alt="" src={logo} width={44} height={44} /></Line>
+    <Line name="Author" note="Eniz Karadzha">{link('Profile', 'author')}</Line>
+    <Line name="Open source" note="Free software under GPL-3.0. It comes with no warranty.">{link('Source code', 'repo')}</Line>
+    <Line name="Support the project" note="Donations help keep it going.">{link('Sponsor', 'sponsor')}</Line>
   </>;
 }
 
 function Updates({ s, save, start }: PageProps) {
   const [status, setStatus] = useState('Not checked yet');
+  const [next, setNext] = useState<string | null>(null);
+  const fail = (e: unknown) => setStatus(String(e));
+  const check = () => { setStatus('Checking…'); api.checkUpdates().then(v => { setNext(v); setStatus(v ? `Version ${v} is available` : 'Up to date'); }).catch(fail); };
   return <>
-    <Line name="Install updates" note="Automatic updates start working once releases have a home."><Pick name="Install updates" value={s.updates} options={{ off: 'Only when I check', ask: 'Ask me first', auto: 'Automatically' }} onChange={updates => save({ updates })} /></Line>
-    <Line name={`Version ${start.version}`} note={status}><button className="key" onClick={() => { setStatus('Checking…'); api.checkUpdates().then(() => setStatus('Up to date')).catch(e => setStatus(String(e))); }}>Check now</button></Line>
+    <Line name="Install updates" note="From GitHub releases. The last two choices check once a day."><Pick name="Install updates" value={s.updates} options={{ off: 'Only when I check', ask: 'Ask me first', auto: 'Automatically' }} onChange={updates => save({ updates })} /></Line>
+    <Line name={`Version ${start.version}`} note={status}><button className="key" onClick={check}>Check now</button></Line>
+    {next && <Line name={`Clipekho ${next}`} note="The update is checked against its signature before it installs."><button className="key" onClick={() => { setStatus('Installing…'); api.installUpdate().catch(fail); }}>Install and restart</button></Line>}
   </>;
 }

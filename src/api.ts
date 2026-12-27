@@ -34,12 +34,15 @@ export interface Range { from: number; to: number; kept: boolean }
 /** No text means a line */
 export interface MenuItem { id?: string; text?: string; checked?: boolean; key?: string; items?: MenuItem[] }
 
+export type Site = 'author' | 'repo' | 'sponsor';
+
 export const api = {
   start: () => invoke<Start>('start'),
   query: (query: Query, offset: number, limit: number) => invoke<Page>('query', { query, offset, limit }),
   fullText: (id: number) => invoke<string>('full_text', { id }),
   fileLook: (id: number) => invoke<FileLook>('file_look', { id }),
   editSource: (id: number) => invoke<string>('edit_source', { id }),
+  openPage: (page: Site) => invoke('open_page', { page }),
   paste: (id: number, plain: boolean) => invoke('paste_clip', { id, plain }),
   copy: (id: number, plain: boolean) => invoke('copy_clip', { id, plain }),
   target: () => invoke<string | null>('target'),
@@ -74,7 +77,9 @@ export const api = {
   exportSettings: () => invoke('export_settings'),
   /** null means the user chose no file */
   readSettingsFile: () => invoke<{ settings: Settings; deletes: number } | null>('read_settings_file'),
-  checkUpdates: () => invoke('check_updates'),
+  /** The newer version, if there is one */
+  checkUpdates: () => invoke<string | null>('check_updates'),
+  installUpdate: () => invoke('install_update'),
 };
 
 export const picture = (os: Os, what: 'thumb' | 'full' | 'icon' | 'file' | 'filethumb', id: number | string) => `${os === 'windows' ? 'http://clip.localhost' : 'clip://localhost'}/${what}/${id}`;

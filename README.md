@@ -14,6 +14,9 @@ macOS and Windows · no account, no tracking · free and open source
 
 </div>
 
+> [!NOTE]
+> Clipekho is only tested on macOS so far. The Windows version builds and passes its automated tests, but nobody has tried it on a real Windows computer yet. If you do, please [report what you find](https://github.com/enizvk/clipekho/issues).
+
 ## Private by default
 
 - **Your clips stay on your computer.** There is no account, no sync, no tracking and no ads.
@@ -72,7 +75,7 @@ What it can't do: it does not protect against malware running as your user, and 
 Get the latest version from [Releases](https://github.com/enizvk/clipekho/releases/latest):
 
 - **macOS 13 or later** (Apple Silicon and Intel): the `.dmg` file.
-- **Windows x64:** the `-setup.exe` file. Not tried on a real machine yet.
+- **Windows x64:** the `-setup.exe` file. Not tested on a real computer yet.
 
 The builds are not signed by Apple or Microsoft, so your system warns you or blocks the first start. Some antivirus tools may flag the app. On macOS, direct paste needs Accessibility access, and macOS may ask for Keychain access again after an update. The Windows shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
 

@@ -1,0 +1,63 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { api } from './api';
+import { calls, defaults, install, setImport } from './dev/mock';
+import { SettingsWindow } from './Settings';
+
+let root: Root;
+const settle = () => act(async () => { await new Promise(r => setTimeout(r)); });
+const click = async (text: string) => { act(() => { [...document.querySelectorAll('button')].find(b => b.textContent === text)!.click(); }); await settle(); };
+const saved = () => calls.filter(c => c.cmd === 'set_settings');
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  install();
+  document.body.innerHTML = '<div id="root"></div>';
+  root = createRoot(document.getElementById('root')!);
+  const start = await api.start();
+  act(() => root.render(<SettingsWindow start={start} />));
+  await click('General');
+});
+afterEach(() => act(() => root.unmount()));
+
+describe('settings import', () => {
+  it('asks before it replaces anything and says how many clips would go', async () => {
+    setImport({ settings: { ...defaults, dense: false }, deletes: 3 });
+    await click('Import…');
+    expect(saved()).toHaveLength(0);
+    expect(document.body.textContent).toContain('3 clips');
+    await click('Replace and delete');
+    expect((saved()[0]!.args.settings as typeof defaults).dense).toBe(false);
+  });
+  it('changes nothing after Cancel, or when no file was chosen', async () => {
+    setImport({ settings: defaults, deletes: 0 });
+    await click('Import…');
+    await click('Cancel');
+    setImport(null);
+    await click('Import…');
+    expect(saved()).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('Replace');
+  });
+});
+
+describe('settings title', () => {
+  it('shows the app icon and moves the window when dragged', async () => {
+    const title = document.querySelector('.titlebar')!;
+    expect(title.textContent).toBe('Clipekho Settings');
+    expect(title.querySelector('img')?.getAttribute('src')).toContain('128x128');
+    act(() => { title.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); });
+    expect(calls.some(c => c.cmd === 'drag')).toBe(true);
+  });
+});
+
+describe('maximum clips', () => {
+  it('lists up to 5,000 and shows a bigger limit as custom', async () => {
+    await act(async () => { await api.setSettings({ ...defaults, max: 25_000 }); });
+    await click('History');
+    const pick = document.querySelector<HTMLSelectElement>('select[aria-label="Maximum clips"]')!;
+    expect([...pick.options].map(o => o.value)).toEqual(['100', '250', '500', '1000', '2500', '5000', 'custom', 'unlimited']);
+    expect(pick.value).toBe('custom');
+    expect(document.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('25000');
+  });
+});

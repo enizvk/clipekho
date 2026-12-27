@@ -1,0 +1,74 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod capture;
+mod commands;
+mod images;
+mod keys;
+mod menu;
+mod panel;
+mod paste;
+mod state;
+mod windows;
+
+use tauri::{Manager, RunEvent, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+use state::Shared;
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::settings(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol("clip", |ctx, req, reply| images::serve(ctx.app_handle(), req.uri().path(), reply))
+        .menu(menu::app_menu)
+        .on_menu_event(|app, e| menu::clicked(app, e.id().as_ref()))
+        .invoke_handler(commands::all())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            let app = app.handle().clone();
+            match Shared::open(&app) {
+                Ok(s) => { app.manage(s); }
+                Err(e) => {
+                    let a = app.clone();
+                    app.dialog().message(e).title("Clipekho can't open its history").kind(MessageDialogKind::Error).show(move |_| a.exit(1));
+                    return Ok(());
+                }
+            }
+            windows::theme(&app, state::shared(&app).settings().theme);
+            panel::create(&app)?;
+            menu::tray(&app)?;
+            let failed = keys::register(&app).err();
+            if let Some(why) = &failed {
+                // Without the shortcut the icon is the only way in
+                menu::show_tray(&app, true);
+                windows::toast(&app, why);
+            }
+            capture::start(&app);
+            #[cfg(debug_assertions)]
+            if std::env::var_os("EKCLIP_SHOW").is_some() { panel::show(&app); }
+            Ok(())
+        })
+        .on_window_event(|w, e| {
+            if w.label() != panel::LABEL { return; }
+            match e {
+                WindowEvent::Focused(false) => panel::blurred(w.app_handle()),
+                WindowEvent::Moved(_) => panel::moved(w.app_handle()),
+                WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); panel::hide(w.app_handle()); }
+                _ => {}
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("the app must start");
+
+    app.run(|app, e| match e {
+        // Closing the last window must not stop the capture
+        RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => windows::settings(app),
+        _ => { let _ = app; }
+    });
+}

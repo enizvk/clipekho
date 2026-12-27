@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The UI may only listen for events. Everything else goes through our own commands.",
+  "windows": ["shelf", "settings", "dialog", "toast"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

@@ -1,0 +1,73 @@
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::{Sender, channel};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ekclip_core::history::{Captured, kind_of, prepare};
+use ekclip_core::rules::Peek;
+use ekclip_core::Payload;
+use ekclip_platform as os;
+use tauri::{AppHandle, Manager};
+
+use crate::state::{board, clips_changed, now, shared};
+use crate::panel;
+
+pub fn start(app: &AppHandle) {
+    let (send, receive) = channel::<Captured>();
+    let a = app.clone();
+    // Decoding and encrypting big images must not block the main thread
+    thread::spawn(move || for c in receive { save(&a, c); });
+
+    let a = app.clone();
+    thread::spawn(move || {
+        let mut last = board().changes();
+        let mut swept = Instant::now();
+        loop {
+            thread::sleep(Duration::from_millis(shared(&a).settings().interval));
+            let current = board().changes();
+            if current != last {
+                last = current;
+                let (app, send) = (a.clone(), send.clone());
+                let _ = a.run_on_main_thread(move || look(&app, current, &send));
+            }
+            if swept.elapsed() > Duration::from_secs(2) {
+                swept = Instant::now();
+                match shared(&a).history().expire(now()) {
+                    Ok(0) => {}
+                    Ok(_) => clips_changed(&a),
+                    Err(e) => eprintln!("cleanup failed: {e}"),
+                }
+            }
+        }
+    });
+}
+
+fn look(app: &AppHandle, change: i64, send: &Sender<Captured>) {
+    let s = shared(app);
+    if s.own.load(Relaxed) == change || s.settings().paused { return; }
+    let b = board();
+    let front = os::front_app();
+    let info = b.info();
+    let peek = Peek { app: front.as_ref().map(|a| a.id.clone()), formats: info.formats, concealed: info.concealed, transient: info.transient, remote: info.remote };
+    if s.filter.lock().is_ok_and(|f| f.skips_peek(&peek)) { return; }
+    let c = b.read();
+    let payload = Payload { text: c.text, html: c.html, rtf: c.rtf, image: c.image, files: c.files };
+    let _ = send.send(Captured { payload, app: front.as_ref().map(|a| a.name.clone()), app_id: front.map(|a| a.id) });
+}
+
+fn save(app: &AppHandle, c: Captured) {
+    let s = shared(app);
+    if s.filter.lock().is_ok_and(|f| f.skips(kind_of(&c.payload), &c.payload)) { return; }
+    let Some(ready) = prepare(c, now()) else { return };
+    let added = s.history().add_ready(ready, now());
+    match added {
+        Ok(Some(_)) => {
+            let open = app.get_webview_window(panel::LABEL).is_some_and(|w| w.is_visible().unwrap_or(false));
+            if !open { s.has_new.store(true, Relaxed); }
+            clips_changed(app);
+        }
+        Ok(None) => {}
+        // Never log the content
+        Err(e) => eprintln!("could not save a clip: {e}"),
+    }
+}

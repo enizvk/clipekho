@@ -1,0 +1,20 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: corepack enable && yarn install --frozen-lockfile
+      - run: yarn test
+      - run: yarn build
+      - run: cargo test --workspace --locked
+      - run: yarn tauri build --no-bundle

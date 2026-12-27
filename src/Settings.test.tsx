@@ -98,7 +98,7 @@ describe('maximum clips', () => {
 describe('about page', () => {
   it('names the author, the license and the version', async () => {
     await click('About');
-    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.1']) expect(document.body.textContent).toContain(t);
+    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.2']) expect(document.body.textContent).toContain(t);
   });
   it('opens its links by name, so the page can not send its own address', async () => {
     await click('About');

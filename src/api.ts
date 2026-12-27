@@ -34,7 +34,7 @@ export interface Range { from: number; to: number; kept: boolean }
 /** No text means a line */
 export interface MenuItem { id?: string; text?: string; checked?: boolean; key?: string; items?: MenuItem[] }
 
-export type Site = 'author' | 'repo' | 'sponsor';
+export type Site = 'repo' | 'sponsor';
 
 export const api = {
   start: () => invoke<Start>('start'),

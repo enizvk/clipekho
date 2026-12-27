@@ -15,11 +15,12 @@ const PAGES: Record<string, [icon: string, page: (p: PageProps) => React.ReactNo
   Exclusions: ['block', ExclusionsPage], Privacy: ['lock', Privacy], Updates: ['update', Updates], About: ['info', About],
 };
 
-export function SettingsWindow({ start }: { start: Start }) {
+export function SettingsWindow({ start, at = '' }: { start: Start; at?: string }) {
   const [s, setS] = useState(start.settings);
-  const [page, setPage] = useState('Appearance');
+  const [page, setPage] = useState(at in PAGES ? at : 'Appearance');
   const [bad, setBad] = useState('');
   useEffect(() => { const p = listen<Settings>('settings', e => setS(e.payload)); return () => { void p.then(f => f()); }; }, []);
+  useEffect(() => { const p = listen<string>('settings-page', e => { if (e.payload in PAGES) setPage(e.payload); }); return () => { void p.then(f => f()); }; }, []);
   const save: Save = async p => {
     try { const next = { ...s, ...p }; await api.setSettings(next); setS(next); setBad(''); return true; }
     catch (e) { setBad(String(e)); return false; }
@@ -278,7 +279,7 @@ function About({ start }: PageProps) {
   const link = (text: string, page: Site) => <button className="key" onClick={() => void api.openPage(page)}>{text}</button>;
   return <>
     <Line name="Clipekho" note={`Version ${start.version}`}><img alt="" src={logo} width={44} height={44} /></Line>
-    <Line name="Author" note="Eniz Karadzha">{link('Profile', 'author')}</Line>
+    <Line name="Author" note="Eniz Karadzha" />
     <Line name="Open source" note="Free software under GPL-3.0. It comes with no warranty.">{link('Source code', 'repo')}</Line>
     <Line name="Support the project" note="Donations help keep it going.">{link('Sponsor', 'sponsor')}</Line>
   </>;

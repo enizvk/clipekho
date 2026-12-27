@@ -245,7 +245,6 @@ fn allow_paste() -> bool { os::can_paste(true) }
 #[tauri::command]
 fn open_page(app: AppHandle, page: String) -> Reply {
     let url = match page.as_str() {
-        "author" => "https://github.com/enizvk",
         "repo" => "https://github.com/enizvk/clipekho",
         "sponsor" => "https://github.com/sponsors/enizvk",
         _ => return Err("Unknown page.".into()),

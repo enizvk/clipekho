@@ -62,6 +62,15 @@ pub fn settings(app: &AppHandle) {
     later(app, |a| open(a, "settings", "settings", "Clipekho Settings", SETTINGS));
 }
 
+/// Settings, on the About page
+pub fn about(app: &AppHandle) {
+    if app.try_state::<Shared>().is_none() { return; }
+    later(app, |a| {
+        if a.get_webview_window("settings").is_some() { let _ = a.emit_to("settings", "settings-page", "About"); }
+        open(a, "settings", "settings/About", "Clipekho Settings", SETTINGS);
+    });
+}
+
 pub fn dialog(app: &AppHandle, page: String) {
     later(app, move |a| {
         if let Some(w) = a.get_webview_window("dialog") { let _ = w.destroy(); }

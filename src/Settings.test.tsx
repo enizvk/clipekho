@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api } from './api';
+import { emit } from '@tauri-apps/api/event';
 import { calls, defaults, install, setImport, setNewer } from './dev/mock';
 import { SettingsWindow } from './Settings';
 
@@ -69,8 +70,9 @@ describe('about page', () => {
   });
   it('opens its links by name, so the page can not send its own address', async () => {
     await click('About');
-    for (const b of ['Profile', 'Source code', 'Sponsor']) await click(b);
-    expect(calls.filter(c => c.cmd === 'open_page').map(c => c.args.page)).toEqual(['author', 'repo', 'sponsor']);
+    for (const b of ['Source code', 'Sponsor']) await click(b);
+    expect(document.body.textContent).not.toContain('Profile');
+    expect(calls.filter(c => c.cmd === 'open_page').map(c => c.args.page)).toEqual(['repo', 'sponsor']);
   });
 });
 
@@ -90,5 +92,22 @@ describe('updates', () => {
     expect(calls.some(c => c.cmd === 'install_update')).toBe(false);
     await click('Install and restart');
     expect(calls.some(c => c.cmd === 'install_update')).toBe(true);
+  });
+});
+
+describe('opening a page from the menu bar', () => {
+  const title = () => document.querySelector('.pane h2')!.textContent;
+  it('starts on the page it was asked for', async () => {
+    const start = await api.start();
+    act(() => root.render(<SettingsWindow key="new" start={start} at="About" />));
+    expect(title()).toBe('About');
+  });
+  it('switches an open window, and ignores a page that does not exist', async () => {
+    await act(() => emit('settings-page', 'About'));
+    await settle();
+    expect(title()).toBe('About');
+    await act(() => emit('settings-page', 'Nope'));
+    await settle();
+    expect(title()).toBe('About');
   });
 });

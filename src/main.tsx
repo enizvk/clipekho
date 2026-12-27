@@ -36,7 +36,7 @@ async function main() {
 
   const pages: Record<string, () => JSX.Element> = {
     '': () => <Shelf start={start} />,
-    settings: () => <SettingsWindow start={start} />,
+    settings: () => <SettingsWindow start={start} at={rest[0]} />,
     toast: () => <Toast hex={rest[0] ?? ''} />,
   };
   createRoot(document.getElementById('root')!).render(<StrictMode>{(pages[page] ?? (() => <Dialog page={page} arg={rest[0] ?? ''} />))()}</StrictMode>);

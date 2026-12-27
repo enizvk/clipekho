@@ -35,6 +35,9 @@ export let menu: MenuItem[] = [];
 let file: { settings: Settings; deletes: number } | null = null;
 export const setImport = (f: typeof file) => { file = f; };
 
+let newer: string | null = null;
+export const setNewer = (v: typeof newer) => { newer = v; };
+
 export function install(os: Start['os'] = 'mac') {
   let clips = sample(), settings = structuredClone(defaults), deleted: Row | null = null;
   calls.length = 0;
@@ -73,7 +76,7 @@ export function install(os: Start['os'] = 'mac') {
       case 'running_apps': return [{ id: 'com.apple.Safari', name: 'Safari' }];
       case 'read_settings_file': return file;
       case 'show_menu': menu = a.items; return;
-      case 'check_updates': throw "Updates aren't available yet. No release server is set up.";
+      case 'check_updates': return newer;
       default: return;
     }
   }, { shouldMockEvents: true });

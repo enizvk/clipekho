@@ -6,7 +6,7 @@
 
 **Your clipboard history, encrypted and kept on your own computer.**
 
-macOS and Windows · free for personal use
+macOS and Windows · free and open source
 
 <br>
 
@@ -16,25 +16,42 @@ macOS and Windows · free for personal use
 
 ## Features
 
-**Find it fast.** Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>, start typing, press <kbd>Enter</kbd>. Search and type filters cover text, links, colors, images and files.
+**History**
+- Text, links, colors, images and files
+- Search every word you type, and filter by type
+- Pin clips, or sort them into your own lists
+- Add a title, edit the text, save a clip to a file, and undo a delete
 
-**Two layouts.** A compact list with a preview pane, or a row of cards.
+**Pasting**
+- Paste straight into the app you were using, or only copy
+- Original or plain text
+- Quick paste: hold a key and press 1 to 9
+- Paste the newest clip as plain text from any app
 
-<div align="center">
-<img src="docs/cards.png" width="960" alt="Clipekho card view">
-</div>
+**Looks**
+- List or card layout, with a condensed option
+- Preview pane for text, images and Markdown or code files
+- File type icons, image thumbnails and source app icons
+- Light, dark or system theme, in your system accent color
+- Adjustable font size, interface size and panel size
+- Smooth motion that respects the reduce-motion setting
 
-**Keep what matters.** Pin clips, sort them into your own lists, and paste as original or plain text.
+**Window**
+- Opens at the screen center, top, bottom, near the cursor or where you left it
+- Keep it on top, or let it close when you click elsewhere
+- Recordable shortcuts, a menu bar or taskbar icon, and start at login
 
-**Decide what is never saved.** Exclude apps, content or file types, and set how long history stays.
-
-<div align="center">
-<img src="docs/settings.png" width="640" alt="Exclusion settings">
-</div>
+**Control**
+- Never save from chosen apps, file patterns, types, text, patterns or clipboard formats
+- Skip private, temporary, blank, very short or very large clips
+- Keep history by age and by count, or clear a date range
+- Pause capture, or empty the system clipboard
+- Export and import settings
+- Signed updates from GitHub releases, manual or automatic
 
 ## Privacy
 
-- No network access. No account, sync or telemetry.
+- The only network use is the update check against GitHub. No account, sync or telemetry.
 - Every record is encrypted with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
 - Clips that password managers mark private are skipped.
 - Detected keys, tokens and card numbers are masked, then deleted after 10 minutes by default.
@@ -43,7 +60,7 @@ It does not protect against malware running as your user, and nobody has audited
 
 ## Install
 
-There are no downloads yet, so build it from source. You need [Rust](https://rustup.rs), Node.js 24 and Yarn, plus the Xcode Command Line Tools on macOS or the C++ Build Tools and WebView2 on Windows.
+Downloads will appear under [Releases](https://github.com/enizvk/clipekho/releases). Until the first one, build it from source. You need [Rust](https://rustup.rs), Node.js 24 and Yarn, plus the Xcode Command Line Tools on macOS or the C++ Build Tools and WebView2 on Windows.
 
 ```bash
 yarn install
@@ -65,8 +82,20 @@ cargo test --workspace
 
 `crates/core` holds storage, encryption and rules. `crates/platform` talks to each system. `src-tauri` is the app shell and `src` the React interface.
 
-Bug reports and ideas are welcome as issues. Please ask before writing a pull request.
+Bug reports, ideas and pull requests are welcome.
+
+## Releasing
+
+Set the same version in `src-tauri/tauri.conf.json` and `Cargo.toml`, then push a `v` tag such as `v0.1.0`. The release workflow builds macOS and Windows and creates a draft release. Publish the draft to offer the update.
+
+It needs the update signing key in the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+
+## Support
+
+If Clipekho is useful to you, you can [sponsor its development](https://github.com/sponsors/enizvk).
 
 ## License
 
-Free for personal use. Companies and paid work need a commercial license: open an issue titled "Commercial license". The source is public, but this is not open source. See [LICENSE.md](LICENSE.md).
+[GPL-3.0](LICENSE). You can use, change and share it. If you distribute a changed version, publish its source under the same license.
+
+Copyright (c) 2026 Eniz Karadzha.

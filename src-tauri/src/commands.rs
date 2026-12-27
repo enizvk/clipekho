@@ -13,7 +13,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::{clips_changed, home, now, shared};
-use crate::{keys, menu, panel, paste, windows};
+use crate::{keys, menu, panel, paste, update, windows};
 
 type Reply<T = ()> = Result<T, String>;
 fn say(e: impl ToString) -> String { e.to_string() }
@@ -241,6 +241,18 @@ fn close_me(window: WebviewWindow) -> Reply { window.close().map_err(say) }
 #[tauri::command]
 fn allow_paste() -> bool { os::can_paste(true) }
 
+/// Only these pages. The UI picks a name, never an address.
+#[tauri::command]
+fn open_page(app: AppHandle, page: String) -> Reply {
+    let url = match page.as_str() {
+        "author" => "https://github.com/enizvk",
+        "repo" => "https://github.com/enizvk/clipekho",
+        "sponsor" => "https://github.com/sponsors/enizvk",
+        _ => return Err("Unknown page.".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(say)
+}
+
 #[tauri::command]
 fn open_link(app: AppHandle, id: i64) -> Reply {
     let h = shared(&app).history().payload(id).map_err(say)?.text.unwrap_or_default();
@@ -278,13 +290,20 @@ fn save_file(app: AppHandle, id: i64) -> Reply {
 
 /// There is no release server yet, so say so instead of pretending to check
 #[tauri::command]
-fn check_updates() -> Reply { Err("Updates aren't available yet. No release server is set up.".into()) }
+async fn check_updates(app: AppHandle) -> Reply<Option<String>> { Ok(update::newer(&app).await?.map(|u| u.version)) }
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Reply {
+    let found = update::newer(&app).await?.ok_or("This is already the newest version.")?;
+    update::install(found).await?;
+    app.restart()
+}
 
 pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         start, query, full_text, file_look, edit_source, paste_clip, copy_clip, target, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
         add_list, remove_list, lists, would_clear, clear, would_trim, set_settings, recording, tidy_pattern, which_pattern, running_apps, show_menu,
-        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, reveal, save_file, check_updates,
+        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, save_file, check_updates, install_update,
         export_settings, read_settings_file
     ]
 }

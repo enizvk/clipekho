@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api } from './api';
-import { calls, defaults, install, setImport } from './dev/mock';
+import { calls, defaults, install, setImport, setNewer } from './dev/mock';
 import { SettingsWindow } from './Settings';
 
 let root: Root;
@@ -59,5 +59,36 @@ describe('maximum clips', () => {
     expect([...pick.options].map(o => o.value)).toEqual(['100', '250', '500', '1000', '2500', '5000', 'custom', 'unlimited']);
     expect(pick.value).toBe('custom');
     expect(document.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('25000');
+  });
+});
+
+describe('about page', () => {
+  it('names the author, the license and the version', async () => {
+    await click('About');
+    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.0']) expect(document.body.textContent).toContain(t);
+  });
+  it('opens its links by name, so the page can not send its own address', async () => {
+    await click('About');
+    for (const b of ['Profile', 'Source code', 'Sponsor']) await click(b);
+    expect(calls.filter(c => c.cmd === 'open_page').map(c => c.args.page)).toEqual(['author', 'repo', 'sponsor']);
+  });
+});
+
+describe('updates', () => {
+  it('says when this is the newest version', async () => {
+    setNewer(null);
+    await click('Updates');
+    await click('Check now');
+    expect(document.body.textContent).toContain('Up to date');
+    expect(document.body.textContent).not.toContain('Install and restart');
+  });
+  it('installs a newer version only when asked', async () => {
+    setNewer('0.2.0');
+    await click('Updates');
+    await click('Check now');
+    expect(document.body.textContent).toContain('Version 0.2.0 is available');
+    expect(calls.some(c => c.cmd === 'install_update')).toBe(false);
+    await click('Install and restart');
+    expect(calls.some(c => c.cmd === 'install_update')).toBe(true);
   });
 });

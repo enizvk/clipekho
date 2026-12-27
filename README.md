@@ -60,7 +60,16 @@ It does not protect against malware running as your user, and nobody has audited
 
 ## Install
 
-Downloads will appear under [Releases](https://github.com/enizvk/clipekho/releases). Until the first one, build it from source. You need [Rust](https://rustup.rs), Node.js 24 and Yarn, plus the Xcode Command Line Tools on macOS or the C++ Build Tools and WebView2 on Windows.
+Get the latest version from [Releases](https://github.com/enizvk/clipekho/releases/latest):
+
+- **macOS 13 or later** (Apple Silicon and Intel): the `.dmg` file.
+- **Windows x64:** the `-setup.exe` file. Not tried on a real machine yet.
+
+The builds are not signed by Apple or Microsoft, so your system warns you or blocks the first start. Some antivirus tools may flag the app. On macOS, direct paste needs Accessibility access, and macOS may ask for Keychain access again after an update. The Windows shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
+
+### Build from source
+
+You need [Rust](https://rustup.rs), Node.js 24 and Yarn, plus the Xcode Command Line Tools on macOS or the C++ Build Tools and WebView2 on Windows.
 
 ```bash
 yarn install
@@ -68,9 +77,6 @@ yarn tauri build
 ```
 
 The app lands in `target/release/bundle`.
-
-- **macOS 13 or later.** Direct paste needs Accessibility access. The build is unsigned, so macOS asks for Keychain access again after each rebuild.
-- **Windows.** Not tried on a real machine yet. The shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
 
 ## Development
 

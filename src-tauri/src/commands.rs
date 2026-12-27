@@ -1,8 +1,12 @@
 //! Everything the UI can ask for.
+use std::path::Path;
+
 use clipekho_core::files::{Look, look};
+use clipekho_core::fuzzy::hit;
 use clipekho_core::history::{Clear, Query};
 use clipekho_core::rules::{Filter, tidy_glob};
-use clipekho_core::settings::Settings;
+use clipekho_core::openers::{Choices, choices, type_of};
+use clipekho_core::settings::{Opener, Settings};
 use clipekho_core::{Kind, List, Meta, transfer};
 use clipekho_platform as os;
 use serde::Serialize;
@@ -43,13 +47,19 @@ fn start(app: AppHandle) -> Start {
 struct Row {
     id: i64, kind: Kind, text: String, title: Option<String>, secret: Option<String>, app: Option<String>, app_id: Option<String>,
     at: i64, expires: Option<i64>, pinned: bool, list: Option<i64>, files: Vec<String>, size: u64, width: u32, height: u32, rich: bool, code: bool,
+    /// An image with readable text
+    has_text: bool,
+    /// Where the search matched inside an image
+    hit: Option<[String; 3]>,
 }
 impl Row {
-    fn new(m: &Meta, lifetime: Option<i64>) -> Self {
+    fn new(m: &Meta, lifetime: Option<i64>, search: &str, fuzzy: bool) -> Self {
+        let read = m.image_text.as_deref().filter(|t| !t.is_empty());
         Self {
             id: m.id, kind: m.kind, text: cut(&m.text, ROW_TEXT), title: m.title.clone(), secret: m.secret.clone(), app: m.app.clone(), app_id: m.app_id.clone(),
             at: m.at, expires: m.secret.as_ref().and(lifetime).map(|l| m.created + l), pinned: m.pinned, list: m.list, files: m.files.clone(),
             size: m.size, width: m.width, height: m.height, rich: m.rich, code: m.code,
+            has_text: read.is_some(), hit: read.and_then(|t| hit(t, search, fuzzy)),
         }
     }
 }
@@ -62,9 +72,10 @@ struct Page { pins: Vec<Row>, clips: Vec<Row>, total: usize }
 fn query(app: AppHandle, query: Query, offset: usize, limit: usize) -> Page {
     let s = shared(&app);
     let h = s.history();
-    let life = h.settings().secrets.lifetime();
+    let life = h.settings().secret_lifetime();
+    let row = |m: &Meta| Row::new(m, life, &query.text, h.settings().fuzzy);
     let (pins, rest): (Vec<_>, Vec<_>) = h.query(&query).into_iter().partition(|m| m.pinned);
-    Page { total: rest.len(), pins: pins.into_iter().map(|m| Row::new(m, life)).collect(), clips: rest.into_iter().skip(offset).take(limit).map(|m| Row::new(m, life)).collect() }
+    Page { total: rest.len(), pins: pins.into_iter().map(row).collect(), clips: rest.into_iter().skip(offset).take(limit).map(row).collect() }
 }
 
 #[tauri::command]
@@ -93,13 +104,33 @@ async fn file_look(app: AppHandle, id: i64) -> Reply<FileLook> {
 fn edit_source(app: AppHandle, id: i64) -> Reply<String> { shared(&app).history().payload(id).map_err(say)?.text.ok_or("Only text can be edited.".into()) }
 
 #[tauri::command]
-fn paste_clip(app: AppHandle, id: i64, plain: bool) -> Reply { paste::paste(&app, id, plain) }
+fn paste_clip(app: AppHandle, id: i64, plain: bool) -> Reply { paste::paste(&app, id, plain.into()) }
 
 #[tauri::command]
 fn copy_clip(app: AppHandle, id: i64, plain: bool) -> Reply {
-    paste::copy(&app, id, plain)?;
+    paste::copy(&app, id, plain.into())?;
     if !shared(&app).settings().on_top { panel::hide(&app); }
     windows::toast(&app, "Copied");
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct Safe { text: String, count: usize }
+
+#[tauri::command]
+fn safe_text(app: AppHandle, id: i64) -> Reply<Safe> {
+    let (text, count) = shared(&app).history().safe_text(id).map_err(say)?;
+    Ok(Safe { text: cut(&text, PREVIEW_TEXT), count })
+}
+
+#[tauri::command]
+fn paste_safe(app: AppHandle, id: i64) -> Reply { paste::paste(&app, id, paste::Form::Safe) }
+
+#[tauri::command]
+fn copy_image_text(app: AppHandle, id: i64) -> Reply {
+    paste::copy_image_text(&app, id)?;
+    if !shared(&app).settings().on_top { panel::hide(&app); }
+    windows::toast(&app, "Text copied");
     Ok(())
 }
 
@@ -174,7 +205,7 @@ fn apply(app: &AppHandle, mut new: Settings) -> Reply<usize> {
     if new.theme != old.theme { windows::theme(app, new.theme); }
     if new.scale != old.scale { panel::rescale(app, new.zoom()); windows::rescale(app, new.zoom()); }
     let _ = app.emit("settings", &new);
-    if trimmed > 0 { clips_changed(app); }
+    if trimmed > 0 || new.fuzzy != old.fuzzy || (&new.formats, new.secrets, new.secrets_minutes) != (&old.formats, old.secrets, old.secrets_minutes) { clips_changed(app); }
     if (new.tray, new.paused) != (old.tray, old.paused) { menu::refresh_tray(app); }
     if (new.style, new.dense, new.preview, new.open_at, new.scale) != (old.style, old.dense, old.preview, old.open_at, old.scale) { panel::refit(app, new.scale == old.scale); }
     Ok(trimmed)
@@ -268,9 +299,59 @@ fn open_link(app: AppHandle, id: i64) -> Reply {
 
 #[tauri::command]
 fn reveal(app: AppHandle, id: i64) -> Reply {
-    let files = shared(&app).history().payload(id).map_err(say)?.files;
+    // One missing file would make the whole call fail
+    let files = existing_files(&app, id)?;
     panel::hide(&app);
     app.opener().reveal_items_in_dir(files).map_err(say)
+}
+
+fn existing_files(app: &AppHandle, id: i64) -> Reply<Vec<String>> {
+    let files: Vec<_> = shared(app).history().payload(id).map_err(say)?.files.into_iter().filter(|f| Path::new(f).exists()).collect();
+    if files.is_empty() { Err("This file was moved or deleted.".into()) } else { Ok(files) }
+}
+
+/// The first file decides which apps are offered
+fn choices_for(app: &AppHandle, files: &[String]) -> Choices {
+    let picked = shared(app).settings().open_with.remove(&type_of(&files[0])).filter(|o| Path::new(&o.path).exists());
+    let opener = |(path, name)| Opener { path, name };
+    let (default, all) = os::openers(&files[0]);
+    choices(default.map(opener), all.into_iter().map(opener).collect(), picked)
+}
+
+#[tauri::command]
+fn openers(app: AppHandle, id: i64) -> Reply<Choices> { Ok(choices_for(&app, &existing_files(&app, id)?)) }
+
+/// `with` is one of the offered apps, or "other" to pick one
+#[tauri::command]
+fn open_with(app: AppHandle, id: i64, with: String) -> Reply {
+    let files = existing_files(&app, id)?;
+    if with != "other" {
+        // Only an offered app, so the UI can't start just anything
+        let opener = choices_for(&app, &files).find(&with).cloned().ok_or("This app is no longer available.")?;
+        panel::hide(&app);
+        start_app(app, opener, files);
+        return Ok(());
+    }
+    panel::hide(&app);
+    let a = app.clone();
+    let (folder, ext) = if cfg!(target_os = "macos") { ("/Applications", "app") } else { ("C:\\Program Files", "exe") };
+    app.dialog().file().set_directory(folder).add_filter("Apps", &[ext]).pick_file(move |f| {
+        let Some((path, name)) = f.and_then(|f| f.into_path().ok()).and_then(|p| os::app_file(&p.to_string_lossy())) else { return };
+        start_app(a, Opener { path, name }, files);
+    });
+    Ok(())
+}
+
+/// Opens the files and remembers the app for this file type
+fn start_app(app: AppHandle, opener: Opener, files: Vec<String>) {
+    std::thread::spawn(move || {
+        if let Err(e) = os::open_with(&opener.path, &files) { return windows::toast(&app, &e); }
+        let state = shared(&app);
+        let mut h = state.history();
+        let mut s = h.settings().clone();
+        s.open_with.insert(type_of(&files[0]), opener);
+        let _ = h.set_settings(s, now());
+    });
 }
 
 #[tauri::command]
@@ -303,9 +384,9 @@ async fn install_update(app: AppHandle) -> Reply {
 
 pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        start, query, full_text, file_look, edit_source, paste_clip, copy_clip, target, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
+        start, query, full_text, file_look, edit_source, paste_clip, copy_clip, safe_text, paste_safe, copy_image_text, target, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
         add_list, remove_list, lists, would_clear, clear, would_trim, set_settings, recording, tidy_pattern, which_pattern, running_apps, show_menu,
-        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, save_file, check_updates, install_update,
+        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, openers, open_with, save_file, check_updates, install_update,
         export_settings, read_settings_file
     ]
 }

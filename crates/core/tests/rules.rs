@@ -127,3 +127,12 @@ fn blank_short_and_large_clips_are_skipped() {
     // Length limits are about text only
     assert!(!f.skips(Kind::File, &files(&["/a"])));
 }
+
+#[test]
+fn private_clips_from_1password_are_let_through_to_be_masked() {
+    let f = filter(&Exclusions::default());
+    let tagged = Peek { concealed: true, formats: vec!["com.agilebits.onepassword".into()], ..Default::default() };
+    assert!(!f.skips_peek(&tagged));
+    assert!(!f.skips_peek(&Peek { concealed: true, app: Some("1Password.exe".into()), ..Default::default() }));
+    assert!(f.skips_peek(&Peek { concealed: true, app: Some("com.other.vault".into()), ..Default::default() }));
+}

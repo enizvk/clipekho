@@ -3,6 +3,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use clipekho_core::files::pictures;
 use clipekho_core::history::{Captured, kind_of, prepare};
 use clipekho_core::rules::Peek;
 use clipekho_core::Payload;
@@ -17,6 +18,9 @@ pub fn start(app: &AppHandle) {
     let a = app.clone();
     // Decoding and encrypting big images must not block the main thread
     thread::spawn(move || for c in receive { save(&a, c); });
+
+    let a = app.clone();
+    thread::spawn(move || read_images(&a));
 
     let a = app.clone();
     thread::spawn(move || {
@@ -42,17 +46,34 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Reads the text in saved images, one at a time, so search can find them
+fn read_images(app: &AppHandle) {
+    loop {
+        let next = shared(app).history().unread_image();
+        let Some(id) = next else { thread::sleep(Duration::from_secs(1)); continue };
+        let clip = shared(app).history().payload(id).unwrap_or_default();
+        // A damaged or missing image gets no text, or this would try it forever
+        let Some(texts) = clip.image.into_iter().chain(pictures(&clip.files)).map(|i| os::read_text(&i)).collect::<Option<Vec<_>>>() else { return };
+        let text = texts.join("\n").trim().to_string();
+        // The clip may be gone by now
+        if shared(app).history().set_image_text(id, &text).is_err() { thread::sleep(Duration::from_secs(1)); }
+        if !text.is_empty() { clips_changed(app); }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
 fn look(app: &AppHandle, change: i64, send: &Sender<Captured>) {
     let s = shared(app);
     if s.own.load(Relaxed) == change || s.settings().paused { return; }
     let b = board();
     let front = os::front_app();
     let info = b.info();
+    let formats = info.formats.clone();
     let peek = Peek { app: front.as_ref().map(|a| a.id.clone()), formats: info.formats, concealed: info.concealed, transient: info.transient, remote: info.remote };
     if s.filter.lock().is_ok_and(|f| f.skips_peek(&peek)) { return; }
     let c = b.read();
     let payload = Payload { text: c.text, html: c.html, rtf: c.rtf, image: c.image, files: c.files };
-    let _ = send.send(Captured { payload, app: front.as_ref().map(|a| a.name.clone()), app_id: front.map(|a| a.id) });
+    let _ = send.send(Captured { payload, app: front.as_ref().map(|a| a.name.clone()), app_id: front.map(|a| a.id), source: c.source, formats });
 }
 
 fn save(app: &AppHandle, c: Captured) {

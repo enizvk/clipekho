@@ -4,9 +4,14 @@ use std::path::Path;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::formats;
+use crate::rules::from_1password;
+use crate::settings::Action;
 use crate::files;
 use crate::classify::classify;
+use crate::fuzzy::Word;
 use crate::images;
+use crate::redact::redact;
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::{Error, Key, Kind, List, Meta, Payload, Result};
@@ -20,6 +25,9 @@ pub struct Captured {
     pub payload: Payload,
     pub app: Option<String>,
     pub app_id: Option<String>,
+    /// The page a browser says the text came from
+    pub source: Option<String>,
+    pub formats: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -33,7 +41,7 @@ pub struct Clear { pub from: i64, pub to: i64, pub kept: bool }
 struct Entry { meta: Meta, /* lowercase search text */ hay: String }
 impl From<Meta> for Entry {
     fn from(meta: Meta) -> Self {
-        let hay = [&meta.title, &meta.secret, &Some(meta.text.clone()), &meta.app].into_iter().flatten().map(|s| s.to_lowercase()).collect::<Vec<_>>().join("\n");
+        let hay = [&meta.title, &meta.secret, &Some(meta.text.clone()), &meta.app, &meta.image_text].into_iter().flatten().map(|s| s.to_lowercase()).collect::<Vec<_>>().join("\n");
         Self { meta, hay }
     }
 }
@@ -76,11 +84,42 @@ impl History {
 
     fn find(&self, id: i64) -> Result<usize> { self.clips.iter().position(|e| e.meta.id == id).ok_or(Error::Missing) }
 
+    /// Newest first. Clips that only match when a typo is forgiven come last.
     pub fn query(&self, q: &Query) -> Vec<&Meta> {
-        let words: Vec<String> = q.text.to_lowercase().split_whitespace().map(Into::into).collect();
-        self.clips.iter()
-            .filter(|e| q.list.is_none_or(|l| e.meta.list == Some(l)) && q.kind.is_none_or(|k| is_kind(&e.meta, k)) && words.iter().all(|w| e.hay.contains(w)))
-            .map(|e| &e.meta).collect()
+        let words: Vec<Word> = q.text.to_lowercase().split_whitespace().map(Word::new).collect();
+        let (mut exact, mut close) = (vec![], vec![]);
+        for e in &self.clips {
+            if q.list.is_some_and(|l| e.meta.list != Some(l)) || q.kind.is_some_and(|k| !is_kind(&e.meta, k)) { continue; }
+            if words.iter().all(|w| w.exact(&e.hay)) { exact.push(&e.meta); }
+            else if self.settings.fuzzy && words.iter().all(|w| w.close(&e.hay)) { close.push(&e.meta); }
+        }
+        exact.append(&mut close);
+        exact
+    }
+
+    /// The text of a clip with its secrets replaced, and how many there were
+    pub fn safe_text(&self, id: i64) -> Result<(String, usize)> {
+        let secret = self.get(id)?.secret.as_deref();
+        let text = self.payload(id)?.text.filter(|t| !t.is_empty()).ok_or(Error::Invalid("Only text can be pasted safely."))?;
+        if secret == Some("1Password") { return Ok(("[PASSWORD]".into(), 1)); }
+        match redact(&text) {
+            // It is hidden for a reason, so it never goes out as it is
+            (_, 0) if secret.is_some() => Ok(("[SECRET]".into(), 1)),
+            safe => Ok(safe),
+        }
+    }
+
+    /// The newest image whose text was not read yet
+    pub fn unread_image(&self) -> Option<i64> { self.clips.iter().map(|e| &e.meta).find(|m| is_kind(m, Kind::Image) && m.image_text.is_none()).map(|m| m.id) }
+
+    /// Saves the text found in an image, without its secrets. Empty means there is none.
+    pub fn set_image_text(&mut self, id: i64, text: &str) -> Result<()> {
+        let i = self.find(id)?;
+        let safe = redact(text).0;
+        let meta = Meta { image_text: Some(safe[..safe.floor_char_boundary(SHOWN)].into()), ..self.clips[i].meta.clone() };
+        self.store.save_meta(&meta)?;
+        self.clips[i] = meta.into();
+        Ok(())
     }
 
     /// Saves a clip. None means there was nothing worth saving.
@@ -89,11 +128,12 @@ impl History {
     }
 
     pub fn add_ready(&mut self, Ready(mut meta, payload, thumb): Ready, now: i64) -> Result<Option<i64>> {
-        if meta.secret.is_some() && self.settings.secrets.lifetime().is_none() { return Ok(None); }
+        if self.judge(&mut meta, &payload) == Some(Action::Skip) { return Ok(None); }
+        if meta.secret.is_some() && self.settings.secret_lifetime().is_none() { return Ok(None); }
         let old = self.clips.iter().position(|e| e.meta.hash == meta.hash);
         if let Some(i) = old {
             let o = &self.clips[i].meta;
-            (meta.id, meta.pinned, meta.list, meta.title) = (o.id, o.pinned, o.list, o.title.clone());
+            (meta.id, meta.pinned, meta.list, meta.title, meta.image_text) = (o.id, o.pinned, o.list, o.title.clone(), o.image_text.clone().filter(|_| o.kind == Kind::Image));
         } else {
             meta.id = self.next_id;
             self.next_id += 1;
@@ -136,14 +176,24 @@ impl History {
         self.update(id, |m| m.list = list)
     }
 
+    /// Hides a new clip's text when a choice says so. A 1Password clip keeps its label.
+    fn judge(&self, meta: &mut Meta, payload: &Payload) -> Option<Action> {
+        let (action, name) = formats::find(payload.text.as_deref()?, &self.settings.formats)?;
+        meta.secret.get_or_insert_with(|| name.into());
+        meta.text = String::new();
+        Some(action)
+    }
+
     /// Replaces the text. The old formatting would not match, so it goes away.
     pub fn edit_text(&mut self, id: i64, text: &str) -> Result<()> {
         let i = self.find(id)?;
         let old = self.clips[i].meta.clone();
         if matches!(old.kind, Kind::Image | Kind::File) { return Err(Error::Invalid("Only text can be edited.")); }
         if text.trim().is_empty() { return Err(Error::Invalid("The text can't be empty.")); }
-        let c = Captured { payload: Payload { text: Some(text.into()), ..Default::default() }, app: old.app, app_id: old.app_id };
+        let c = Captured { payload: Payload { text: Some(text.into()), ..Default::default() }, app: old.app, app_id: old.app_id, source: None, formats: vec![] };
         let (mut meta, payload, _) = describe(c, old.at).ok_or(Error::Invalid("The text can't be empty."))?;
+        // You are editing a saved clip, so "don't save" only hides it
+        self.judge(&mut meta, &payload);
         // The same text in another clip would make a duplicate
         if let Some(twin) = self.clips.iter().find(|e| e.meta.hash == meta.hash && e.meta.id != id).map(|e| e.meta.id) { self.drop_ids(&[twin])?; }
         (meta.id, meta.pinned, meta.list, meta.title) = (id, old.pinned, old.list, old.title);
@@ -181,23 +231,47 @@ impl History {
 
     fn stale(&self, m: &Meta, s: &Settings, now: i64) -> bool {
         // A secret counts from the copy, so using it does not keep it alive
-        if m.secret.is_some() && s.secrets.lifetime().is_none_or(|t| now - m.created >= t) { return true; }
+        if m.secret.is_some() && s.secret_lifetime().is_none_or(|t| now - m.created >= t) { return true; }
         !kept(m) && s.keep.is_some_and(|k| now - m.at > k.ms())
     }
 
-    fn extra(&self, s: &Settings, now: i64) -> Vec<i64> {
+    fn extra<'a>(&self, clips: impl Iterator<Item = &'a Meta>, s: &Settings, now: i64) -> Vec<i64> {
         let mut room = s.max as usize;
-        self.clips.iter().filter(|e| {
-            if self.stale(&e.meta, s, now) { return true; }
-            if kept(&e.meta) { return false; }
+        clips.filter(|m| {
+            if self.stale(m, s, now) { return true; }
+            if kept(m) { return false; }
             let over = room == 0;
             room = room.saturating_sub(1);
             over
-        }).map(|e| e.meta.id).collect()
+        }).map(|m| m.id).collect()
+    }
+
+    fn privacy_changed(&self, s: &Settings) -> bool {
+        let old = &self.settings;
+        (&s.formats, s.secrets, s.secrets_minutes) != (&old.formats, old.secrets, old.secrets_minutes)
+    }
+
+    /// What the privacy settings make of the clips already saved: the ones to relabel, and the ones to delete
+    fn review(&self, s: &Settings) -> (Vec<Meta>, Vec<i64>) {
+        let (mut changed, mut skipped) = (vec![], vec![]);
+        for m in self.clips.iter().map(|e| &e.meta) {
+            if matches!(m.kind, Kind::Image | Kind::File) { continue; }
+            // A damaged clip stays as it is
+            let Ok(Payload { text: Some(text), .. }) = self.store.payload(m.id) else { continue };
+            let format = formats::find(&text, &s.formats);
+            if format.is_some_and(|(a, _)| a == Action::Skip) { skipped.push(m.id); continue; }
+            // The 1Password tag is not stored, so keep what was decided at the copy
+            let one_password = m.secret.as_deref() == Some("1Password") || from_1password(m.app_id.as_deref(), None, &[]);
+            let secret = one_password.then_some("1Password").or(format.map(|(_, name)| name));
+            if m.secret.as_deref() == secret { continue; }
+            let shown = if secret.is_some() { "" } else { &text[..text.floor_char_boundary(SHOWN)] };
+            changed.push(Meta { secret: secret.map(Into::into), text: shown.into(), ..m.clone() });
+        }
+        (changed, skipped)
     }
 
     fn trim(&mut self, now: i64) -> Result<usize> {
-        let ids = self.extra(&self.settings, now);
+        let ids = self.extra(self.clips.iter().map(|e| &e.meta), &self.settings, now);
         if !ids.is_empty() { self.drop_ids(&ids)?; }
         Ok(ids.len())
     }
@@ -209,13 +283,27 @@ impl History {
     }
 
     /// How many clips these settings would delete right now
-    pub fn would_trim(&self, s: &Settings, now: i64) -> usize { self.extra(s, now).len() }
+    pub fn would_trim(&self, s: &Settings, now: i64) -> usize {
+        let (changed, skipped) = if self.privacy_changed(s) { self.review(s) } else { Default::default() };
+        let after = self.clips.iter().map(|e| &e.meta).filter(|m| !skipped.contains(&m.id))
+            .map(|m| changed.iter().find(|c| c.id == m.id).unwrap_or(m));
+        skipped.len() + self.extra(after, s, now).len()
+    }
 
     pub fn set_settings(&mut self, s: Settings, now: i64) -> Result<usize> {
         s.check()?;
+        let (changed, skipped) = if self.privacy_changed(&s) { self.review(&s) } else { Default::default() };
         self.store.put("settings", &s)?;
+        // Undo would bring back a clip as it was before
+        if self.privacy_changed(&s) { self.undo = None; }
         self.settings = s;
-        self.trim(now)
+        for meta in changed {
+            self.store.save_meta(&meta)?;
+            let i = self.find(meta.id)?;
+            self.clips[i] = meta.into();
+        }
+        if !skipped.is_empty() { self.drop_ids(&skipped)?; }
+        Ok(skipped.len() + self.trim(now)?)
     }
 
     fn in_range(&self, c: &Clear) -> Vec<i64> {
@@ -270,6 +358,7 @@ fn kept(m: &Meta) -> bool { m.pinned || m.list.is_some() }
 
 /// Works out the kind, preview and search text of new content.
 fn describe(c: Captured, now: i64) -> Option<(Meta, Payload, Option<Vec<u8>>)> {
+    let private = from_1password(c.app_id.as_deref(), c.source.as_deref(), &c.formats);
     let mut p = c.payload;
     let mut m = Meta { app: c.app, app_id: c.app_id, created: now, at: now, ..Default::default() };
     let mut thumb = None;
@@ -282,7 +371,8 @@ fn describe(c: Captured, now: i64) -> Option<(Meta, Payload, Option<Vec<u8>>)> {
         let class = classify(text);
         (m.kind, m.code) = (class.kind, class.code);
         m.rich = p.html.is_some() || p.rtf.is_some();
-        m.secret = class.secret.map(Into::into);
+        // The other secrets depend on settings, which judge applies
+        m.secret = private.then(|| "1Password".into());
         if m.secret.is_none() { m.text = text[..text.floor_char_boundary(SHOWN)].into(); }
         p.image = None;
     } else {

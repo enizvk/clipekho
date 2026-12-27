@@ -18,9 +18,28 @@ describe('clip menu', () => {
   });
   it('fits the kind of clip', () => {
     expect(names({ kind: 'link' })).toContain('Open link');
-    expect(names({ kind: 'file' })).toContain('Show in Finder');
+    expect(names({ kind: 'link' })).not.toContain('Preview');
+    expect(names({ kind: 'file' })).toContain('Reveal in Finder');
     expect(names({ kind: 'file' })).not.toContain('Save to file…');
     expect(names({ kind: 'image' })).not.toContain('Edit text…');
+  });
+  it('lists the last used app first in one Open with menu', () => {
+    const code = { path: '/Applications/Code.app', name: 'Code' }, edit = { path: '/Applications/TextEdit.app', name: 'TextEdit' };
+    const web = { path: '/Applications/Safari.app', name: 'Safari' };
+    const open = (last: typeof code) => clipMenu(row({ kind: 'file' }), s, [], null, 'mac', { last, default: code, others: [web, edit] }).filter(i => i.text?.startsWith('Open with'));
+    expect(open(edit).map(i => i.text)).toEqual(['Open with']);
+    expect(open(edit)[0]!.items?.map(i => i.text)).toEqual(['TextEdit', 'Code (default)', undefined, 'Safari', undefined, 'Other…']);
+    expect(open(code)[0]!.items?.map(i => i.text)).toEqual(['Code (default)', undefined, 'Safari', 'TextEdit', undefined, 'Other…']);
+    expect(names({ kind: 'file' })).not.toContain('Open with');
+  });
+  it('offers a safe paste when there is something to replace', () => {
+    const texts = (r: Partial<Row>, safe: number) => clipMenu(row(r), s, [], null, 'mac', null, safe).map(i => i.text);
+    expect(texts({}, 2)).toContain('Paste safely (2 hidden)');
+    expect(texts({}, 0).some(t => t?.startsWith('Paste safely'))).toBe(false);
+  });
+  it('copies text only from an image that has some', () => {
+    expect(names({ kind: 'image', hasText: true })).toContain('Copy text from image');
+    expect(names({ kind: 'image', hasText: false })).not.toContain('Copy text from image');
   });
   it('never offers to show or save a secret', () => {
     const n = names({ secret: 'API key', kind: 'link' });

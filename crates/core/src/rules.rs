@@ -53,6 +53,17 @@ impl Default for Exclusions {
     }
 }
 
+/// A plain password looks like any other text, so where it came from has to tell
+pub fn from_1password(app_id: Option<&str>, source: Option<&str>, formats: &[String]) -> bool {
+    // The Mac app tags its own copies, also when another app is in front
+    const TAG: &str = "com.agilebits.onepassword";
+    const APPS: [&str; 3] = ["com.1password.1password", "com.agilebits.onepassword7", "1password.exe"];
+    // The Chrome and Edge extensions
+    const PAGES: [&str; 2] = ["chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/", "chrome-extension://dppgmdbiimibapkepcbdbmkaabgiofem/"];
+    formats.iter().any(|f| f == TAG)
+        || app_id.is_some_and(|a| APPS.iter().any(|x| a.eq_ignore_ascii_case(x))) || source.is_some_and(|s| PAGES.iter().any(|x| s.starts_with(x)))
+}
+
 /// What is known before any content is read.
 #[derive(Debug, Clone, Default)]
 pub struct Peek {
@@ -133,7 +144,9 @@ impl Filter {
     }
 
     pub fn skips_peek(&self, p: &Peek) -> bool {
-        (self.other.concealed && p.concealed) || (self.other.transient && p.transient) || (self.other.remote && p.remote)
+        // 1Password marks everything private. Those are saved masked instead of skipped.
+        let private = p.concealed && !from_1password(p.app.as_deref(), None, &p.formats);
+        (self.other.concealed && private) || (self.other.transient && p.transient) || (self.other.remote && p.remote)
             || p.app.as_ref().is_some_and(|a| self.apps.contains(&a.to_lowercase()))
             || p.formats.iter().any(|t| self.formats.contains(&t.to_lowercase()))
     }

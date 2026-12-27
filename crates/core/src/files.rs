@@ -74,6 +74,9 @@ fn text(b: &[u8]) -> Option<String> {
     })
 }
 
+/// The pictures among copied files, to look for text in. Read one at a time, and big batches stop early.
+pub fn pictures(paths: &[String]) -> impl Iterator<Item = Vec<u8>> + '_ { paths.iter().filter_map(|p| read(Path::new(p))).take(20).map(|(_, _, b)| b) }
+
 fn read(path: &Path) -> Option<(&'static str, bool, Vec<u8>)> {
     let (mime, decodable) = image_type(path)?;
     let m = fs::metadata(path).ok()?;

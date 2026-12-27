@@ -20,7 +20,7 @@ fn main() {
     let t = Instant::now();
     let h = History::open(&path, &key).unwrap();
     println!("load 50,000 {:?}", t.elapsed());
-    for q in ["", "ordinary", "number 49999", "zzz"] {
+    for q in ["", "ordinary", "number 49999", "zzz", "ordianry", "wprds thruogh", "sesquipedalian"] {
         let t = Instant::now();
         let n = h.query(&Query { text: q.into(), ..Default::default() }).len();
         println!("search {q:?}: {n} clips in {:?}", t.elapsed());

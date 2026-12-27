@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, picture, type FileLook, type List, type Os, type Row, type Settings } from './api';
+import { api, picture, type FileLook, type List, type Safe, type Os, type Row, type Settings } from './api';
 import { folderOf, isPicture, nameOf } from './filetypes';
 import { label, sizeOf, when } from './format';
 import { AppIcon, FileIcon, FileThumb, Ico, vars } from './ui';
@@ -8,12 +8,39 @@ type Icons = Pick<Settings, 'appIcons' | 'fileIcons'>;
 
 const MASK = '••••••••••••';
 
-function Secret({ c }: { c: Row }) {
+function useReveal(id: number) {
   const [value, setValue] = useState<string | null>(null);
+  const toggle = () => { if (value) setValue(null); else void api.fullText(id).then(setValue); };
+  return { value, toggle, hide: () => setValue(null) };
+}
+
+/** Dots with an eye button, for the list and cards. A revealed value hides again when the panel loses focus. */
+function useMasked(id: number) {
+  const { value, toggle, hide } = useReveal(id);
+  useEffect(() => {
+    if (!value) return;
+    window.addEventListener('blur', hide);
+    return () => window.removeEventListener('blur', hide);
+  }, [value]);
+  const name = value ? 'Hide' : 'Reveal';
+  return {
+    text: <span className="masked">{value ?? MASK}</span>,
+    eye: <button className={`peek ${value ? 'on' : ''}`} tabIndex={-1} aria-label={name} title={name}
+      onMouseDown={e => e.preventDefault()} onDoubleClick={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggle(); }}><Ico n={value ? 'eye-off' : 'eye'} /></button>,
+  };
+}
+
+function SecretCard({ c }: { c: Row }) {
+  const { text, eye } = useMasked(c.id);
+  return <div className="body secret"><b>{c.secret}</b><div className="dots">{text}</div>{eye}</div>;
+}
+
+function Secret({ c }: { c: Row }) {
+  const { value, toggle } = useReveal(c.id);
   return <div className="body secret">
     <b>{c.secret}</b>
     <div className="dots">{value ?? MASK}</div>
-    <button className="reveal" tabIndex={-1} onClick={e => { e.stopPropagation(); if (value) setValue(null); else void api.fullText(c.id).then(setValue); }}>{value ? 'Hide' : 'Reveal'}</button>
+    <button className="reveal" tabIndex={-1} onClick={e => { e.stopPropagation(); toggle(); }}>{value ? 'Hide' : 'Reveal'}</button>
   </div>;
 }
 
@@ -56,7 +83,7 @@ export function Body({ c, os, full, icons }: { c: Row; os: Os; full?: boolean; i
     return () => { live = false; };
   }, [c.id, c.text, full, textual]);
 
-  if (c.secret) return <Secret key={c.id} c={c} />;
+  if (c.secret) return full ? <Secret key={c.id} c={c} /> : <SecretCard key={c.id} c={c} />;
   const title = c.title && <b>{c.title}</b>;
   if (c.kind === 'image') return <div className="body fill"><img alt={label(c)} src={picture(os, full ? 'full' : 'thumb', c.id)} draggable={false} /></div>;
   if (c.kind === 'color') return <div className="body color" style={vars({ '--fill': c.text.trim() })}><div className="swatch" /><b>{c.text}</b><small>{c.title}</small></div>;
@@ -66,6 +93,36 @@ export function Body({ c, os, full, icons }: { c: Row; os: Os; full?: boolean; i
   }
   if (c.kind === 'file') return full ? <FileFull key={c.id} c={c} os={os} icons={icons} /> : <FileCard c={c} os={os} icons={icons} />;
   return <div className={`body text ${c.code ? 'code' : ''}`}>{title}{title && '\n'}{text}</div>;
+}
+
+const LABELS = /(\[(?:PRIVATE KEY|API KEY|CARD NUMBER|TOKEN|COOKIE|PASSWORD|SECRET)\])/;
+
+/** The whole clip. One with secrets can also be shown the way "Paste safely" sends it. */
+export function Preview({ c, os, icons }: { c: Row; os: Os; icons: Icons }) {
+  const [safe, setSafe] = useState<Safe | null>(null);
+  const [on, setOn] = useState(false);
+  const textual = c.kind !== 'image' && c.kind !== 'file';
+  useEffect(() => {
+    if (!textual) return;
+    let live = true;
+    void api.safeText(c.id).then(s => { if (live) setSafe(s); }).catch(() => {});
+    return () => { live = false; };
+  }, [c.id, c.text, textual]);
+  const original = <Body c={c} os={os} full icons={icons} />;
+  if (!safe?.count) return original;
+  const view = (name: string, which: boolean) => <button aria-pressed={on === which} tabIndex={-1} onMouseDown={e => e.preventDefault()} onClick={() => setOn(which)}>{name}</button>;
+  return <>
+    <div className="seg views">{view('Original', false)}{view('Safe', true)}</div>
+    {on ? <div className="body text code">{safe.text.split(LABELS).map((t, i) => i % 2 ? <mark className="label" key={i}>{t}</mark> : t)}</div> : original}
+    {on && <p className="check">Only known formats are replaced. Check before you share.</p>}
+  </>;
+}
+
+/** Marks the typed words */
+function Found({ text, find }: { text: string; find: string }) {
+  const words = find.split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return text;
+  return text.split(new RegExp(`(${words.join('|')})`, 'i')).map((t, i) => i % 2 ? <mark className="found" key={i}>{t}</mark> : t);
 }
 
 const Marks = ({ c, list }: { c: Row; list?: List }) => <>
@@ -80,12 +137,17 @@ export function Foot({ c, os, n, list, now, full, icons }: { c: Row; os: Os; n?:
   </div>;
 }
 
-export function Item({ c, os, n, list, now, icons }: { c: Row; os: Os; n?: number; list?: List; now: number; icons: Icons }) {
+function SecretWhat({ c }: { c: Row }) {
+  const { text, eye } = useMasked(c.id);
+  return <><div className="what secret"><div>{text}</div><small>{[c.title, c.secret, c.app].filter(Boolean).join(' · ')}</small></div>{eye}</>;
+}
+
+export function Item({ c, os, n, list, now, icons, find }: { find: string; c: Row; os: Os; n?: number; list?: List; now: number; icons: Icons }) {
   return <>
-    <span className="thumb" style={c.kind === 'color' && !c.secret ? vars({ '--fill': c.text.trim() }) : undefined}>
+    <span className={`thumb ${c.secret ? 'locked' : ''}`} style={c.kind === 'color' && !c.secret ? vars({ '--fill': c.text.trim() }) : undefined}>
       {c.kind === 'file' && icons.fileIcons ? <FileThumb c={c} os={os} /> : c.kind === 'image' && icons.fileIcons ? <img alt="" src={picture(os, 'thumb', c.id)} draggable={false} /> : (c.secret || c.kind !== 'color') && <Ico n={c.secret ? 'lock' : c.kind} />}
     </span>
-    <div className="what"><div>{label(c)}</div><small>{c.app}</small></div>
+    {c.secret ? <SecretWhat key={c.id} c={c} /> : <div className={`what ${c.hit ? 'inside' : ''}`}><div><Found text={label(c)} find={find} /></div><small>{c.hit ? <>{c.hit[0]}<mark className="found">{c.hit[1]}</mark>{c.hit[2]}</> : c.app}</small></div>}
     <span className="num">{n}</span><Marks c={c} list={list} />{icons.appIcons && c.app && <AppIcon c={c} os={os} />}<time>{when(c, now)}</time>
   </>;
 }

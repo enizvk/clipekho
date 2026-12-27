@@ -37,7 +37,10 @@ fn an_app_rule_works_only_while_it_is_on() {
 #[test]
 fn password_managers_are_excluded_out_of_the_box() {
     let f = filter(&Exclusions::default());
-    assert!(f.skips_peek(&Peek { app: Some("com.1password.1password".into()), ..Default::default() }));
+    // Each system names apps its own way, as its front_app reports them
+    let ids = if cfg!(windows) { ["1Password.exe", "bitwarden.exe", "keepassxc.exe"] }
+        else { ["com.1password.1password", "com.bitwarden.desktop", "org.keepassxc.keepassxc"] };
+    for id in ids { assert!(f.skips_peek(&Peek { app: Some(id.into()), ..Default::default() }), "{id}"); }
 }
 
 #[test]

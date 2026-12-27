@@ -61,6 +61,13 @@ function Appearance({ s, save, start }: PageProps) {
 function General({ s, save, start }: PageProps) {
   const mac = start.os === 'mac';
   const [allowed, setAllowed] = useState(start.canPaste);
+  // You allow it in System Settings, so check again on the way back
+  useEffect(() => {
+    const check = () => { void api.start().then(now => setAllowed(now.canPaste)); };
+    check();
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, []);
   return <>
     <Line name="When opening" note="The view is your search, list, type filter and selected clip."><Pick name="When opening" value={s.onOpen} options={{ new: 'Reset view on new item', always: 'Always reset view', keep: 'Keep last view' }} onChange={onOpen => save({ onOpen })} /></Line>
     <Line name="Paste directly" note="Paste into the app you were using. When off, the clip is only copied."><Switch name="Paste directly" on={s.direct} onChange={direct => save({ direct })} /></Line>

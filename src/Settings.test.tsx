@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api } from './api';
 import { emit } from '@tauri-apps/api/event';
-import { calls, defaults, install, setImport, setNewer } from './dev/mock';
+import { calls, defaults, install, setCanPaste, setImport, setNewer } from './dev/mock';
 import { SettingsWindow } from './Settings';
 
 let root: Root;
@@ -21,6 +21,20 @@ beforeEach(async () => {
   await click('General');
 });
 afterEach(() => act(() => root.unmount()));
+
+describe('accessibility access', () => {
+  it('drops the notice once you return after allowing it', async () => {
+    setCanPaste(false);
+    const start = await api.start();
+    act(() => root.render(<SettingsWindow key="blocked" start={start} />));
+    await click('General');
+    expect(document.body.textContent).toContain('Accessibility access');
+    setCanPaste(true);
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    await settle();
+    expect(document.body.textContent).not.toContain('Accessibility access');
+  });
+});
 
 describe('settings import', () => {
   it('asks before it replaces anything and says how many clips would go', async () => {
@@ -66,7 +80,7 @@ describe('maximum clips', () => {
 describe('about page', () => {
   it('names the author, the license and the version', async () => {
     await click('About');
-    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.0']) expect(document.body.textContent).toContain(t);
+    for (const t of ['Eniz Karadzha', 'GPL-3.0', 'Version 0.1.1']) expect(document.body.textContent).toContain(t);
   });
   it('opens its links by name, so the page can not send its own address', async () => {
     await click('About');

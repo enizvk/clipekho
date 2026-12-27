@@ -38,7 +38,10 @@ export const setImport = (f: typeof file) => { file = f; };
 let newer: string | null = null;
 export const setNewer = (v: typeof newer) => { newer = v; };
 
+let canPaste = true;
+export const setCanPaste = (v: boolean) => { canPaste = v; };
 export function install(os: Start['os'] = 'mac') {
+  canPaste = true;
   let clips = sample(), settings = structuredClone(defaults), deleted: Row | null = null;
   calls.length = 0;
   let lists = [{ id: 1, name: 'Snippets', color: '#3fa7d6' }, { id: 2, name: 'Brand', color: '#4fb286' }];
@@ -49,7 +52,7 @@ export function install(os: Start['os'] = 'mac') {
     const a = (raw ?? {}) as Record<string, any>;
     calls.push({ cmd, args: a });
     switch (cmd) {
-      case 'start': return { settings, defaults, lists, os, version: '0.1.0', accent: null, canPaste: true, damaged: 0 } satisfies Start;
+      case 'start': return { settings, defaults, lists, os, version: '0.1.1', accent: null, canPaste, damaged: 0 } satisfies Start;
       case 'query': {
         const words = a.query.text.toLowerCase().split(/\s+/).filter(Boolean);
         const hits = clips.filter(c => (a.query.list === null || c.list === a.query.list) && (!a.query.kind || c.kind === a.query.kind || (a.query.kind === 'image' && c.files.some(isPicture))) && words.every((w: string) => `${c.title} ${c.secret} ${c.text} ${c.app}`.toLowerCase().includes(w)));

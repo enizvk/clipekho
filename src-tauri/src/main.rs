@@ -2,6 +2,7 @@
 
 mod capture;
 mod commands;
+mod editor;
 mod images;
 mod keys;
 mod menu;
@@ -42,6 +43,7 @@ fn main() {
                     return Ok(());
                 }
             }
+            editor::clear(&editor::folder(&app));
             windows::theme(&app, state::shared(&app).settings().theme);
             panel::create(&app)?;
             menu::tray(&app)?;
@@ -70,6 +72,7 @@ fn main() {
         .expect("the app must start");
 
     app.run(|app, e| match e {
+        RunEvent::Exit => editor::clear(&editor::folder(app)),
         // Closing the last window must not stop the capture
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         #[cfg(target_os = "macos")]

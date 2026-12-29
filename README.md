@@ -23,6 +23,8 @@ macOS and Windows · no account, no tracking · free and open source
 - **Every clip is encrypted** with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
 - **Secrets are hidden for you.** Common keys, tokens and card numbers are masked, then deleted after 10 minutes unless you change that.
 - **Password managers are respected.** Clips they mark as private are skipped, or for some of them saved masked.
+- **Long text can be opened in your editor.** This writes an unencrypted temporary copy that only your account can read. Clipekho deletes it when it quits.
+- **Hidden during screen sharing.** Clipekho also stays out of recordings and screenshots. You can turn this off. Your system may not stop every app.
 - **Text in images is read on your computer** by macOS or Windows. Known secrets are left out before it is stored.
 - **One network use:** checking GitHub for updates and downloading them. You can set it to run only when you ask.
 - **Open source,** so you can check all of this yourself.

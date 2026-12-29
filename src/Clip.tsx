@@ -44,6 +44,22 @@ function Secret({ c }: { c: Row }) {
   </div>;
 }
 
+const HEAD = 100;
+
+/** The start of a long text, and the bar that says so */
+function useHead(id: number, text: string, total: number) {
+  const [problem, setProblem] = useState('');
+  const lines = text.split('\n');
+  const long = total > HEAD || lines.length > HEAD;
+  const shown = Math.min(HEAD, lines.length);
+  const count = problem || `First ${shown} ${total > shown ? `of ${total.toLocaleString('en-US')} ` : ''}lines`;
+  const open = () => { setProblem(''); void api.openEditor(id).catch(e => setProblem(String(e))); };
+  return {
+    text: long ? lines.slice(0, HEAD).join('\n') : text,
+    bar: long && <div className="head"><span>{count}</span><button tabIndex={-1} onMouseDown={e => e.preventDefault()} onClick={open}><Ico n="open" />Open in editor</button></div>,
+  };
+}
+
 const NOTE = { folder: 'Folder', missing: 'This file was moved or deleted.', other: 'No preview for this file.' };
 
 /** Content of the first file on top, then the name and folder of each file */
@@ -56,14 +72,15 @@ function FileFull({ c, os, icons }: { c: Row; os: Os; icons: Icons }) {
     return () => { live = false; };
   }, [c.id]);
   const kind = broken ? 'other' : look?.kind;
-  return <div className="body full-file">
+  const head = useHead(c.id, look?.text ?? '', 0);
+  return <>{head.bar}<div className="body full-file">
     <div className="content">
       {kind === 'image' && <img alt={label(c)} src={picture(os, 'file', c.id)} draggable={false} onError={() => setBroken(true)} />}
-      {kind === 'text' && <pre>{look!.text}</pre>}
+      {kind === 'text' && <pre>{head.text}</pre>}
       {kind && kind !== 'image' && kind !== 'text' && <p>{NOTE[kind]}</p>}
     </div>
     <div className="where">{c.title && <b>{c.title}</b>}{c.files.map(f => <div key={f}>{icons.fileIcons && <FileIcon path={f} />}<span><b>{nameOf(f)}</b><small>{folderOf(f)}</small></span></div>)}</div>
-  </div>;
+  </div></>;
 }
 
 function FileCard({ c, os, icons }: { c: Row; os: Os; icons: Icons }) {
@@ -83,6 +100,7 @@ export function Body({ c, os, full, icons }: { c: Row; os: Os; full?: boolean; i
     return () => { live = false; };
   }, [c.id, c.text, full, textual]);
 
+  const head = useHead(c.id, text, c.lines);
   if (c.secret) return full ? <Secret key={c.id} c={c} /> : <SecretCard key={c.id} c={c} />;
   const title = c.title && <b>{c.title}</b>;
   if (c.kind === 'image') return <div className="body fill"><img alt={label(c)} src={picture(os, full ? 'full' : 'thumb', c.id)} draggable={false} /></div>;
@@ -92,7 +110,7 @@ export function Body({ c, os, full, icons }: { c: Row; os: Os; full?: boolean; i
     return <div className="body link"><b>{c.title ?? host}</b><small>{c.title ? `${host}/` : '/'}{path.join('/')}</small></div>;
   }
   if (c.kind === 'file') return full ? <FileFull key={c.id} c={c} os={os} icons={icons} /> : <FileCard c={c} os={os} icons={icons} />;
-  return <div className={`body text ${c.code ? 'code' : ''}`}>{title}{title && '\n'}{text}</div>;
+  return <>{full && head.bar}<div className={`body text ${c.code ? 'code' : ''}`}>{title}{title && '\n'}{full ? head.text : text}</div></>;
 }
 
 const LABELS = /(\[(?:PRIVATE KEY|API KEY|CARD NUMBER|TOKEN|COOKIE|PASSWORD|SECRET)\])/;

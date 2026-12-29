@@ -155,7 +155,7 @@ img.app { background: none; border-radius: 0; }
 /* Words that match the search */
 .found { background: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; border-radius: 3px; }
 /* The matching words in an image say why it is here, so condensed rows show them too */
-.item .what.inside small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .what.secret small, .item .what.inside small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf[data-dense="true"] .item .what.inside { display: flex; align-items: baseline; gap: 10px; }
 .shelf[data-dense="true"] .item .what.inside div { flex: none; }
 .shelf[data-dense="true"] .item .what.inside small { display: block; flex: 1; }
@@ -165,4 +165,7 @@ img.app { background: none; border-radius: 0; }
 .shelf .views button { flex: 1; height: 26px; border-radius: calc(var(--r-ctl) - 3px); }
 .shelf .views button[aria-pressed="true"] { background: var(--well-hover); font-weight: 600; }
 .label { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, #ff9f43 20%, transparent); color: color-mix(in srgb, #ff9f43 70%, var(--ink)); }
+.head { display: flex; flex: none; align-items: center; gap: 8px; margin: 8px 8px 0; padding: 5px 5px 5px 10px; border-radius: var(--r-ctl); background: var(--well); color: var(--muted); font-size: calc(12px + var(--more, 0px)); }
+.head span { flex: 1; }
+.shelf .head button { display: flex; flex: none; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: calc(var(--r-ctl) - 3px); background: var(--well-hover); color: var(--ink); }
 .check { flex: none; margin: 0; padding: 6px 13px; color: var(--muted); font-size: calc(12px + var(--more, 0px)); }

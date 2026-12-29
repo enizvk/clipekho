@@ -27,7 +27,7 @@ pub struct Other {
     pub max: usize,
 }
 impl Default for Other {
-    fn default() -> Self { Self { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 50 } }
+    fn default() -> Self { Self { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 200 } }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

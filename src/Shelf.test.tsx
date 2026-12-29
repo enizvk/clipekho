@@ -236,6 +236,17 @@ describe('safe paste and image search', () => {
     await act(async () => { await emit('menu', 'imagetext'); });
     expect(last('copy_image_text')).toBeDefined();
   });
+  it('shows only the start of a long text, and opens the rest in an editor', async () => {
+    act(() => item('line 1: sample').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show preview"]')!.click());
+    await settle();
+    const preview = document.querySelector('.preview')!;
+    expect(preview.textContent).toContain('First 100 of 2,850,481 lines');
+    expect(preview.textContent).toContain('line 100: sample');
+    expect(preview.textContent).not.toContain('line 101: sample');
+    act(() => preview.querySelector<HTMLButtonElement>('.head button')!.click());
+    expect(last('open_editor')).toEqual({ id: 14 });
+  });
   it('marks the typed words in a clip', async () => {
     await type('SHIP');
     expect(item('Ship it').querySelector('mark')!.textContent).toBe('Ship');

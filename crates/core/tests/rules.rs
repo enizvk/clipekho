@@ -16,6 +16,9 @@ fn content(kind: RuleKind, value: &str) -> Exclusions {
 }
 
 #[test]
+fn clips_up_to_200_mb_are_saved_by_default() { assert_eq!(Exclusions::default().other.max, 200); }
+
+#[test]
 fn private_and_temporary_clips_are_skipped_by_default() {
     let f = filter(&none());
     assert!(f.skips_peek(&Peek { concealed: true, ..Default::default() }));

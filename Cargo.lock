@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "clipekho"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "clipekho-core",
  "clipekho-platform",
@@ -527,7 +527,7 @@ dependencies = [
 
 [[package]]
 name = "clipekho-core"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "chacha20poly1305",
  "getrandom 0.4.4",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "clipekho-platform"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "core-foundation",
  "core-graphics",

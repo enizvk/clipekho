@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import { api, type Kind, type List, type MenuItem, type Page, type Row, type Settings, type Start } from './api';
+import {
+  api,
+  opacityOf,
+  type Kind,
+  type List,
+  type MenuItem,
+  type Page,
+  type Row,
+  type Settings,
+  type Start,
+} from './api';
 import { Body, Foot, Item, Preview } from './Clip';
 import { rowHeight, windowOf } from './format';
 import { ACTIONS, comboOf, holds, keyOf, show } from './keys';
@@ -392,7 +402,7 @@ export function Shelf({ start }: { start: Start }) {
       style={vars({
         '--more': `${s.fontSize - BASE}px`,
         '--row': `${rowHeight(s.fontSize, s.dense)}px`,
-        '--opacity': `${s.frosted ? s.opacity : 100}%`,
+        '--opacity': `${s.frosted ? opacityOf(s, os) : 100}%`,
         ...(s.font && { '--font': `"${s.font}", system-ui, sans-serif` }),
       })}
       data-open="true"

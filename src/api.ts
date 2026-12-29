@@ -90,6 +90,9 @@ export interface Settings {
   updates: 'off' | 'ask' | 'auto';
   exclusions: Exclusions;
 }
+/** Windows has no blur, so anything below 70% is too hard to read */
+export const opacityOf = (s: Settings, os: string) => (os === 'windows' ? Math.max(s.opacity, 70) : s.opacity);
+
 export interface Start {
   settings: Settings;
   defaults: Settings;

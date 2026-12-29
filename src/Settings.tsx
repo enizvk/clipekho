@@ -13,6 +13,7 @@ import {
   type Site,
   type Start,
   type Unit,
+  opacityOf,
 } from './api';
 import { plural, sizeOf } from './format';
 import { ACTIONS, comboOf, problem, show } from './keys';
@@ -194,7 +195,9 @@ function Appearance({ s, save, start }: PageProps) {
   // An imported font may be missing on this computer
   const missing: [string, string][] =
     s.font && !fonts?.includes(s.font) ? [[s.font, fonts ? `${s.font} (not installed)` : s.font]] : [];
-  const glass = start.os === 'windows' ? 'See-through panel' : 'Frosted glass';
+  const windows = start.os === 'windows';
+  const glass = windows ? 'Transparency' : 'Frosted glass';
+  const opacity = opacityOf(s, start.os);
   return (
     <>
       <Group title="Theme and size" icon="color">
@@ -241,7 +244,7 @@ function Appearance({ s, save, start }: PageProps) {
         <Line
           name={glass}
           note={
-            start.os === 'windows'
+            windows
               ? 'Lets your desktop show through the panel.'
               : 'Lets a blurred view of your desktop show through the panel.'
           }
@@ -259,13 +262,14 @@ function Appearance({ s, save, start }: PageProps) {
               <input
                 type="range"
                 aria-label="Opacity"
-                min={30}
-                max={95}
-                step={5}
-                value={s.opacity}
+                min={windows ? 70 : 30}
+                max={windows ? 100 : 95}
+                step={windows ? 1 : 5}
+                value={opacity}
                 onChange={e => save({ opacity: Number(e.target.value) })}
               />
-              <output>{s.opacity}%</output>
+              {/* Windows counts its usable range, 70 to 100, as 0 to 100 */}
+              <output>{windows ? Math.round((opacity - 70) / 0.3) : opacity}%</output>
             </span>
           </Line>
         )}

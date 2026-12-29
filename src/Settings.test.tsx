@@ -374,14 +374,30 @@ describe('frosted glass on a system without transparency', () => {
   });
 });
 
-describe('see-through panel on Windows', () => {
-  it('has no blur to promise, and keeps the opacity slider', async () => {
+describe('transparency on Windows', () => {
+  const slider = () => document.querySelector<HTMLInputElement>('[aria-label="Opacity"]')!;
+  const open = async (opacity: number) => {
     const start = await api.start();
-    act(() => root.render(<SettingsWindow key="windows" start={{ ...start, os: 'windows' }} />));
+    const windows = { ...start, os: 'windows' as const, settings: { ...start.settings, opacity } };
+    act(() => root.render(<SettingsWindow key={`windows${opacity}`} start={windows} />));
     await click('Appearance');
-    expect(document.querySelector('[aria-label="See-through panel"]')).not.toBeNull();
-    expect(document.querySelector('[aria-label="Opacity"]')).not.toBeNull();
-    expect(document.body.textContent).not.toMatch(/frosted|blurred/i);
+  };
+  it('has no blur to promise', async () => {
+    await open(80);
+    expect(document.querySelector('[aria-label="Transparency"]')).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/frosted|blurred|see-through/i);
+  });
+  it('shows 70 to 100% opacity as 0 to 100%', async () => {
+    for (const [opacity, shown] of [
+      [70, '0%'],
+      [80, '33%'],
+      [100, '100%'],
+      [50, '0%'],
+    ] as const) {
+      await open(opacity);
+      expect(slider().parentElement!.textContent).toBe(shown);
+    }
+    expect([slider().min, slider().max]).toEqual(['70', '100']);
   });
 });
 

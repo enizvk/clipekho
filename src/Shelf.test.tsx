@@ -246,6 +246,12 @@ describe('frosted glass', () => {
     await set({ frosted: false });
     expect(opacity()).toBe('100%');
   });
+  it('is never more see-through than 70% on Windows', async () => {
+    const start = await api.start();
+    act(() => root.render(<Shelf key="windows" start={{ ...start, os: 'windows' }} />));
+    await settle();
+    expect(document.querySelector<HTMLElement>('.shelf')!.style.getPropertyValue('--opacity')).toBe('70%');
+  });
 });
 
 describe('motion', () => {

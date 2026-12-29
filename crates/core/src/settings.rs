@@ -173,7 +173,7 @@ impl Default for Settings {
             hide_from_capture: true,
             frosted: true,
             // Windows shows the desktop without blur, so it needs more cover to stay readable
-            opacity: if cfg!(windows) { 85 } else { 50 },
+            opacity: if cfg!(windows) { 80 } else { 50 },
             direct: true,
             paste_as: PasteAs::Original,
             interval: 250,
@@ -221,8 +221,8 @@ impl Settings {
         if self.font.chars().count() > 100 || self.font.contains(|c: char| c.is_control() || c == '"' || c == '\\') {
             return Err(Error::Invalid("Choose one of the listed fonts."));
         }
-        if !(30..=95).contains(&self.opacity) {
-            return Err(Error::Invalid("Choose an opacity from 30 to 95%."));
+        if !(30..=100).contains(&self.opacity) {
+            return Err(Error::Invalid("Choose an opacity from 30 to 100%."));
         }
         if self.quick_key == self.format_key {
             return Err(Error::Invalid("Quick paste and paste format need different keys."));

@@ -26,3 +26,13 @@ fn a_huge_text_is_saved_but_never_pasted_safely_half_checked() {
     assert!(h.safe_source(big).is_err());
     assert_eq!(h.safe_source(small).unwrap().redact().1, 1);
 }
+
+#[test]
+fn lines_are_counted_for_the_preview() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap();
+    for (at, (text, lines)) in [("one", 1), ("one\n", 1), ("one\n\nthree", 3)].into_iter().enumerate() {
+        h.add(Captured { payload: Payload { text: Some(text.into()), ..Default::default() }, ..Default::default() }, at as i64).unwrap();
+        assert_eq!(h.newest().unwrap().lines, lines, "{text:?}");
+    }
+}

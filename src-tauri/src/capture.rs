@@ -13,6 +13,21 @@ use tauri::{AppHandle, Manager};
 use crate::state::{board, clips_changed, now, shared};
 use crate::panel;
 
+/// How long a cleared clipboard may take to get its content
+const SLOW_COPY: Duration = Duration::from_secs(10);
+
+/// Spots new copies. Apps clear the clipboard first and big content arrives later, so an empty one is checked again.
+struct Watch { last: i64, empty: Option<Instant> }
+impl Watch {
+    fn arrived(&mut self, current: i64, is_empty: impl FnOnce() -> bool, now: Instant) -> bool {
+        if current == self.last { return false; }
+        let waiting = is_empty();
+        if waiting && now - *self.empty.get_or_insert(now) < SLOW_COPY { return false; }
+        (self.last, self.empty) = (current, None);
+        !waiting
+    }
+}
+
 pub fn start(app: &AppHandle) {
     let (send, receive) = channel::<Captured>();
     let a = app.clone();
@@ -24,13 +39,12 @@ pub fn start(app: &AppHandle) {
 
     let a = app.clone();
     thread::spawn(move || {
-        let mut last = board().changes();
+        let mut watch = Watch { last: board().changes(), empty: None };
         let mut swept = Instant::now();
         loop {
             thread::sleep(Duration::from_millis(shared(&a).settings().interval));
             let current = board().changes();
-            if current != last {
-                last = current;
+            if watch.arrived(current, || board().info().formats.is_empty(), Instant::now()) {
                 let (app, send) = (a.clone(), send.clone());
                 let _ = a.run_on_main_thread(move || look(&app, current, &send));
             }
@@ -90,5 +104,28 @@ fn save(app: &AppHandle, c: Captured) {
         Ok(None) => {}
         // Never log the content
         Err(e) => eprintln!("could not save a clip: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_copy_seen_before_its_content_arrived_is_looked_at_again() {
+        let (t, mut w) = (Instant::now(), Watch { last: 1, empty: None });
+        assert!(!w.arrived(1, || panic!("nothing changed"), t));
+        assert!(!w.arrived(2, || true, t), "cleared, the content is still being written");
+        assert!(w.arrived(2, || false, t + Duration::from_millis(300)));
+        assert!(!w.arrived(2, || panic!("already seen"), t));
+    }
+
+    #[test]
+    fn a_clipboard_that_stays_empty_is_not_checked_forever() {
+        let (t, mut w) = (Instant::now(), Watch { last: 1, empty: None });
+        assert!(!w.arrived(2, || true, t));
+        assert!(!w.arrived(2, || true, t + SLOW_COPY));
+        assert!(!w.arrived(2, || panic!("gave up"), t + SLOW_COPY * 2));
+        assert!(w.arrived(3, || false, t + SLOW_COPY * 2), "the next copy still counts");
     }
 }

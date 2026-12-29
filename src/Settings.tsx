@@ -409,6 +409,7 @@ function Privacy({ s, save, start }: PageProps) {
     <Group title="Security" icon="check">
     <Line name="Encryption" note={`Every clip is encrypted. The key is in ${start.os === 'mac' ? 'your Keychain' : 'Windows Credential Manager'}.`}><Ico n="lock" /></Line>
     <Line name="Network" note="Only used to check GitHub for updates, as set under Updates. Links open in your browser only when you click one."><Ico n="check" /></Line>
+    <Line name="Hide during screen sharing" note="Other people don't see Clipekho when you share your screen. It also stays out of recordings and screenshots. Your system may not stop every app."><Switch name="Hide during screen sharing" on={s.hideFromCapture} onChange={hideFromCapture => save({ hideFromCapture })} /></Line>
     {start.damaged > 0 && <Line name="Damaged clips" note={`${plural(start.damaged, 'clip', 'clips')} could not be opened and ${start.damaged === 1 ? 'is' : 'are'} not shown.`} />}
     </Group>
     <Group title="Hidden clips" icon="eye-off">

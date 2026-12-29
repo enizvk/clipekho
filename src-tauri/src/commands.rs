@@ -18,7 +18,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::{clips_changed, home, now, shared};
-use crate::{keys, menu, panel, paste, update, windows};
+use crate::{editor, keys, menu, panel, paste, update, windows};
 
 type Reply<T = ()> = Result<T, String>;
 fn say(e: impl ToString) -> String { e.to_string() }
@@ -46,7 +46,7 @@ fn start(app: AppHandle) -> Start {
 #[serde(rename_all = "camelCase")]
 struct Row {
     id: i64, kind: Kind, text: String, title: Option<String>, secret: Option<String>, app: Option<String>, app_id: Option<String>,
-    at: i64, expires: Option<i64>, pinned: bool, list: Option<i64>, files: Vec<String>, size: u64, width: u32, height: u32, rich: bool, code: bool,
+    at: i64, expires: Option<i64>, pinned: bool, list: Option<i64>, files: Vec<String>, size: u64, width: u32, height: u32, rich: bool, code: bool, lines: u64,
     /// An image with readable text
     has_text: bool,
     /// Where the search matched inside an image
@@ -58,7 +58,7 @@ impl Row {
         Self {
             id: m.id, kind: m.kind, text: cut(&m.text, ROW_TEXT), title: m.title.clone(), secret: m.secret.clone(), app: m.app.clone(), app_id: m.app_id.clone(),
             at: m.at, expires: m.secret.as_ref().and(lifetime).map(|l| m.created + l), pinned: m.pinned, list: m.list, files: m.files.clone(),
-            size: m.size, width: m.width, height: m.height, rich: m.rich, code: m.code,
+            size: m.size, width: m.width, height: m.height, rich: m.rich, code: m.code, lines: m.lines,
             has_text: read.is_some(), hit: read.and_then(|t| hit(t, search, fuzzy)),
         }
     }
@@ -204,6 +204,7 @@ fn apply(app: &AppHandle, mut new: Settings) -> Reply<usize> {
     }
     let trimmed = s.history().set_settings(new.clone(), now()).map_err(say)?;
     if let Ok(mut f) = s.filter.lock() { *f = filter; }
+    if new.hide_from_capture != old.hide_from_capture { windows::hide_from_capture(app, new.hide_from_capture); }
     if new.theme != old.theme { windows::theme(app, new.theme); }
     if new.scale != old.scale { panel::rescale(app, new.zoom()); windows::rescale(app, new.zoom()); }
     let _ = app.emit("settings", &new);
@@ -344,6 +345,22 @@ fn open_with(app: AppHandle, id: i64, with: String) -> Reply {
     Ok(())
 }
 
+/// Opens the whole text in the app for text files, or a copied file in its own app. Async, because a big one takes a moment.
+#[tauri::command]
+async fn open_editor(app: AppHandle, id: i64) -> Reply {
+    let (hidden, file) = { let s = shared(&app); let h = s.history(); let m = h.get(id).map_err(say)?; (m.secret.is_some(), m.kind == Kind::File) };
+    if hidden { return Err("Hidden clips stay in Clipekho.".into()); }
+    let path = if file { existing_files(&app, id)?.remove(0) } else {
+        let text = shared(&app).history().payload(id).map_err(say)?.text.ok_or("Only text can be opened in an editor.")?;
+        editor::write(&editor::folder(&app), id, &text).map_err(say)?
+    };
+    let choices = choices_for(&app, std::slice::from_ref(&path));
+    let opener = choices.last.or(choices.default).ok_or("No app can open this. Choose one with Open with.")?;
+    let a = app.clone();
+    app.run_on_main_thread(move || panel::hide(&a)).map_err(say)?;
+    os::open_with(&opener.path, &[path])
+}
+
 /// Opens the files and remembers the app for this file type
 fn start_app(app: AppHandle, opener: Opener, files: Vec<String>) {
     std::thread::spawn(move || {
@@ -388,7 +405,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         start, query, full_text, file_look, edit_source, paste_clip, copy_clip, safe_text, paste_safe, copy_image_text, target, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
         add_list, remove_list, lists, would_clear, clear, would_trim, set_settings, recording, tidy_pattern, which_pattern, running_apps, show_menu,
-        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, openers, open_with, save_file, check_updates, install_update,
+        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, openers, open_with, open_editor, save_file, check_updates, install_update,
         export_settings, read_settings_file
     ]
 }

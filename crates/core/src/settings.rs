@@ -79,6 +79,8 @@ pub struct Settings {
     pub on_open: OnOpen,
     /// Search forgives typos
     pub fuzzy: bool,
+    /// Leaves the windows out of screenshots, recordings and shared screens
+    pub hide_from_capture: bool,
     /// Paste into the app in front. When off, the clip is only copied.
     pub direct: bool,
     pub paste_as: PasteAs,
@@ -114,7 +116,7 @@ impl Default for Settings {
             open_at: OpenAt::Last, last_list: None, last_cards: None, cards_width: None, list_width: None, preview_width: None, list_height: None,
             app_icons: true, file_icons: true,
             pins_at: PinsAt::Top, pin_line: true,
-            theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New, fuzzy: true,
+            theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New, fuzzy: true, hide_from_capture: true,
             direct: true, paste_as: PasteAs::Original, interval: 250,
             login: false, tray: true, paused: false,
             keys: [("open", "mod+shift+v"), ("reset", "mod+r")].map(|(a, k)| (a.into(), k.into())).into(),

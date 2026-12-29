@@ -6,13 +6,13 @@ import type { MenuItem, Range, Row, Settings, Start } from '../api';
 
 const NOW = Date.now(), MIN = 60_000;
 export const defaults: Settings = {
-  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new', fuzzy: true,
+  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new', fuzzy: true, hideFromCapture: true,
   direct: true, pasteAs: 'original', interval: 250, login: false, tray: true, paused: false, keys: { open: 'mod+shift+v', reset: 'mod+r' }, quickKey: 'mod', formatKey: 'shift',
   keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', secretsMinutes: 10, formats: {}, updates: 'auto',
-  exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: false }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 50 } },
+  exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: false }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 200 } },
 };
 const row = (id: number, age: number, r: Partial<Row>): Row => ({
-  id, kind: 'text', text: '', title: null, secret: null, app: 'Notes', appId: 'com.apple.Notes', at: NOW - age * MIN, expires: null, pinned: false, list: null, files: [], size: 120, width: 0, height: 0, rich: false, code: false, hasText: false, hit: null, ...r,
+  id, kind: 'text', text: '', title: null, secret: null, app: 'Notes', appId: 'com.apple.Notes', at: NOW - age * MIN, expires: null, pinned: false, list: null, files: [], size: 120, width: 0, height: 0, rich: false, code: false, lines: 1, hasText: false, hit: null, ...r,
 });
 const IMAGE: [string, string, string] = ['…due Friday. ', 'Invoice', ' number 1042, total 310.00'];
 export const sample = (): Row[] => [
@@ -29,6 +29,7 @@ export const sample = (): Row[] => [
   row(11, 9010, { kind: 'file', text: 'README.md', files: ['/Users/me/docs/README.md'], app: 'Finder' }),
   row(12, 9011, { kind: 'file', text: 'Beach.jpg', files: ['/Users/me/Pictures/Beach.jpg'], app: 'Finder' }),
   row(13, 9012, { kind: 'file', text: 'Program.cs', files: ['/Users/me/src/Program.cs', '/Users/me/src/app.ts'], app: 'Finder' }),
+  row(14, 9013, { code: true, lines: 2850481, size: 117_875_346, text: Array.from({ length: 250 }, (_, i) => `line ${i + 1}: sample`).join('\n') }),
   ...Array.from({ length: 490 }, (_, i) => row(100 + i, 9100 + i, { text: `Older clip number ${i + 1}` })),
 ];
 export const calls: { cmd: string; args: Record<string, unknown> }[] = [];

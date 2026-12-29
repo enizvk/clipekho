@@ -11,6 +11,11 @@ pub fn theme(app: &AppHandle, t: Theme) {
     app.set_theme(match t { Theme::System => None, Theme::Light => Some(tauri::Theme::Light), Theme::Dark => Some(tauri::Theme::Dark) });
 }
 
+/// For the windows that are open already. New ones ask for this when they are made.
+pub fn hide_from_capture(app: &AppHandle, on: bool) {
+    for w in app.webview_windows().values() { let _ = w.set_content_protected(on); }
+}
+
 /// Opens a normal window, or brings it to the front
 fn open(app: &AppHandle, label: &str, page: &str, title: &str, size: (f64, f64)) {
     if let Some(w) = app.get_webview_window(label) {
@@ -22,7 +27,8 @@ fn open(app: &AppHandle, label: &str, page: &str, title: &str, size: (f64, f64))
     // The small dialogs have nothing to gain from more room
     let resizable = label == "settings" || page.starts_with("edit");
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html#{page}").into()))
-        .title(title).inner_size(w, h).resizable(resizable).min_inner_size((SMALLEST.0 * zoom).min(w), (SMALLEST.1 * zoom).min(h)).maximizable(false).minimizable(false).always_on_top(label == "dialog").center();
+        .title(title).inner_size(w, h).resizable(resizable).min_inner_size((SMALLEST.0 * zoom).min(w), (SMALLEST.1 * zoom).min(h)).maximizable(false).minimizable(false).always_on_top(label == "dialog").center()
+        .content_protected(shared(app).settings().hide_from_capture);
     // A Mac title bar can't show an icon, so the settings page draws its own
     #[cfg(target_os = "macos")]
     let builder = if label == "settings" { builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true) } else { builder };
@@ -94,7 +100,8 @@ pub fn toast(app: &AppHandle, text: &str) {
         if a.get_webview_window("toast").is_some() { let _ = a.emit_to("toast", "toast", &text); }
         else if let Ok(w) = WebviewWindowBuilder::new(a, "toast", WebviewUrl::App(page.into()))
             .title("Clipekho").inner_size(460.0, 60.0).decorations(false).transparent(true).shadow(false).resizable(false)
-            .skip_taskbar(true).always_on_top(true).visible_on_all_workspaces(true).focused(false).focusable(false).build()
+            .skip_taskbar(true).always_on_top(true).visible_on_all_workspaces(true).focused(false).focusable(false)
+            .content_protected(shared(a).settings().hide_from_capture).build()
         {
             let _ = w.set_ignore_cursor_events(true);
             if let Ok(Some(m)) = w.primary_monitor() {

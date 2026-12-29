@@ -101,6 +101,8 @@ pub struct Meta {
     pub height: u32,
     pub rich: bool,
     pub code: bool,
+    /// Of a text. 0 on clips saved before this existed.
+    pub lines: u64,
     /// Text found inside an image, without its secrets. None means not read yet.
     pub image_text: Option<String>,
     #[serde(with = "serde_bytes")]

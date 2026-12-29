@@ -245,6 +245,16 @@ describe('privacy groups', () => {
   });
 });
 
+describe('screen sharing', () => {
+  it('is on, and can be turned off', async () => {
+    await click('Privacy');
+    const box = document.querySelector<HTMLElement>('[aria-label="Hide during screen sharing"]')!;
+    act(() => box.click());
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).hideFromCapture).toBe(false);
+  });
+});
+
 describe('typo search', () => {
   it('can be turned off', async () => {
     await click('General');

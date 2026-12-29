@@ -8,7 +8,7 @@ export type RuleKind = 'path' | 'text' | 'regex' | 'format';
 
 export interface Row {
   id: number; kind: Kind; text: string; title: string | null; secret: string | null; app: string | null; appId: string | null;
-  at: number; expires: number | null; pinned: boolean; list: number | null; files: string[]; size: number; width: number; height: number; rich: boolean; code: boolean;
+  at: number; expires: number | null; pinned: boolean; list: number | null; files: string[]; size: number; width: number; height: number; rich: boolean; code: boolean; lines: number;
   /** An image with readable text, and where the search matched in it: before, match, after */
   hasText: boolean; hit: [string, string, string] | null;
 }
@@ -23,7 +23,7 @@ export interface Exclusions {
 export interface Settings {
   style: 'cards' | 'list'; dense: boolean; preview: boolean; openAt: string; lastList: [number, number] | null; lastCards: [number, number] | null; cardsWidth: number | null; listWidth: number | null; previewWidth: number | null; listHeight: number | null;
   appIcons: boolean; fileIcons: boolean;
-  pinsAt: 'top' | 'bottom'; pinLine: boolean; theme: 'system' | 'light' | 'dark'; scale: number; fontSize: number; onTop: boolean; onOpen: 'new' | 'always' | 'keep'; fuzzy: boolean;
+  pinsAt: 'top' | 'bottom'; pinLine: boolean; theme: 'system' | 'light' | 'dark'; scale: number; fontSize: number; onTop: boolean; onOpen: 'new' | 'always' | 'keep'; fuzzy: boolean; hideFromCapture: boolean;
   direct: boolean; pasteAs: 'original' | 'plain'; interval: number; login: boolean; tray: boolean; paused: boolean;
   keys: Record<string, string>; quickKey: Hold; formatKey: Hold; keep: { n: number; unit: Unit } | null; max: number;
   secrets: 'one' | 'two' | 'three' | 'five' | 'minutes' | 'hour' | 'custom' | 'never'; secretsMinutes: number; formats: Record<string, 'off' | 'mask' | 'skip'>; updates: 'off' | 'ask' | 'auto'; exclusions: Exclusions;
@@ -46,6 +46,7 @@ export const api = {
   start: () => invoke<Start>('start'),
   query: (query: Query, offset: number, limit: number) => invoke<Page>('query', { query, offset, limit }),
   fullText: (id: number) => invoke<string>('full_text', { id }),
+  openEditor: (id: number) => invoke('open_editor', { id }),
   fileLook: (id: number) => invoke<FileLook>('file_look', { id }),
   editSource: (id: number) => invoke<string>('edit_source', { id }),
   openPage: (page: Site) => invoke('open_page', { page }),

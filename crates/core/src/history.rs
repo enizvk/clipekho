@@ -387,6 +387,7 @@ fn describe(c: Captured, now: i64) -> Option<(Meta, Payload, Option<Vec<u8>>)> {
     } else if let Some(text) = p.text.as_ref().filter(|t| !t.is_empty()) {
         let class = classify(text);
         (m.kind, m.code) = (class.kind, class.code);
+        m.lines = text.bytes().filter(|b| *b == b'\n').count() as u64 + u64::from(!text.ends_with('\n'));
         m.rich = p.html.is_some() || p.rtf.is_some();
         // The other secrets depend on settings, which judge applies
         m.secret = private.then(|| "1Password".into());

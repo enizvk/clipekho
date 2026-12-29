@@ -20,7 +20,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("Clipekho").decorations(false).transparent(true).resizable(false).maximizable(false).skip_taskbar(true).always_on_top(true)
         .visible_on_all_workspaces(true).accept_first_mouse(true).visible(false).focused(false).effects(effects(zoom))
-        .inner_size(520.0, 442.0).build()?;
+        .inner_size(520.0, 442.0).content_protected(shared(app).settings().hide_from_capture).build()?;
     w.set_zoom(zoom)
 }
 

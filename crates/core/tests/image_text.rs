@@ -7,14 +7,36 @@ const NOW: i64 = 1_800_000_000_000;
 
 fn png(shade: u8) -> Vec<u8> {
     let mut out = std::io::Cursor::new(vec![]);
-    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(8, 8, image::Rgb([shade; 3]))).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(8, 8, image::Rgb([shade; 3])))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
     out.into_inner()
 }
-fn open(dir: &TempDir) -> History { History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap() }
-fn copy(h: &mut History, shade: u8, at: i64) -> i64 {
-    h.add(Captured { payload: Payload { image: Some(png(shade)), ..Default::default() }, ..Default::default() }, at).unwrap().unwrap()
+fn open(dir: &TempDir) -> History {
+    History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap()
 }
-fn found(h: &History, text: &str) -> usize { h.query(&Query { text: text.into(), kind: Some(Kind::Image), ..Default::default() }).len() }
+fn copy(h: &mut History, shade: u8, at: i64) -> i64 {
+    h.add(
+        Captured {
+            payload: Payload {
+                image: Some(png(shade)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        at,
+    )
+    .unwrap()
+    .unwrap()
+}
+fn found(h: &History, text: &str) -> usize {
+    h.query(&Query {
+        text: text.into(),
+        kind: Some(Kind::Image),
+        ..Default::default()
+    })
+    .len()
+}
 
 #[test]
 fn an_image_is_found_by_its_text_even_after_a_restart() {
@@ -28,7 +50,10 @@ fn an_image_is_found_by_its_text_even_after_a_restart() {
     let h = open(&dir);
     assert_eq!((h.unread_image(), found(&h, "invoice")), (None, 1));
     let raw = std::fs::read(dir.path().join("t.db")).unwrap();
-    assert!(!raw.windows(7).any(|w| w.eq_ignore_ascii_case(b"invoice")), "stored encrypted");
+    assert!(
+        !raw.windows(7).any(|w| w.eq_ignore_ascii_case(b"invoice")),
+        "stored encrypted"
+    );
 }
 
 #[test]
@@ -55,7 +80,18 @@ fn a_secret_in_a_screenshot_is_not_kept_as_text() {
 }
 
 fn copy_files(h: &mut History, files: &[&str], at: i64) -> i64 {
-    h.add(Captured { payload: Payload { files: files.iter().map(|f| f.to_string()).collect(), ..Default::default() }, ..Default::default() }, at).unwrap().unwrap()
+    h.add(
+        Captured {
+            payload: Payload {
+                files: files.iter().map(|f| f.to_string()).collect(),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        at,
+    )
+    .unwrap()
+    .unwrap()
 }
 
 #[test]

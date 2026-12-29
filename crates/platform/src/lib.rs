@@ -14,7 +14,10 @@ pub use win::*;
 pub type AppFile = (String, String);
 
 pub fn app_file(path: &str) -> Option<AppFile> {
-    Some((path.into(), std::path::Path::new(path).file_stem()?.to_string_lossy().into_owned()))
+    Some((
+        path.into(),
+        std::path::Path::new(path).file_stem()?.to_string_lossy().into_owned(),
+    ))
 }
 
 /// What the clipboard says about itself, without its content.

@@ -1,7 +1,13 @@
 use clipekho_core::log::{Log, size, stamp};
 use tempfile::TempDir;
 
-fn lines(l: &Log) -> Vec<String> { String::from_utf8(l.read().unwrap_or_default()).unwrap().lines().map(Into::into).collect() }
+fn lines(l: &Log) -> Vec<String> {
+    String::from_utf8(l.read().unwrap_or_default())
+        .unwrap()
+        .lines()
+        .map(Into::into)
+        .collect()
+}
 
 #[test]
 fn nothing_is_written_until_it_is_turned_on() {
@@ -10,10 +16,17 @@ fn nothing_is_written_until_it_is_turned_on() {
     l.note(1, "clip_saved", &[]);
     assert!(!l.on() && l.read().is_none() && std::fs::read_dir(dir.path()).unwrap().next().is_none());
     l.turn(true).unwrap();
-    l.note(0, "clip_saved", &[("kind", "text".into()), ("ms", 12u64.into()), ("open", true.into())]);
+    l.note(
+        0,
+        "clip_saved",
+        &[("kind", "text".into()), ("ms", 12u64.into()), ("open", true.into())],
+    );
     l.turn(false).unwrap();
     l.note(1, "paste", &[]);
-    assert_eq!(lines(&l), ["1970-01-01T00:00:00.000Z clip_saved kind=text ms=12 open=yes"]);
+    assert_eq!(
+        lines(&l),
+        ["1970-01-01T00:00:00.000Z clip_saved kind=text ms=12 open=yes"]
+    );
 }
 
 #[test]
@@ -53,7 +66,10 @@ fn a_full_log_drops_its_oldest_lines() {
 #[test]
 fn a_size_is_only_a_range_because_the_exact_one_is_a_passwords_length() {
     assert_eq!(size(8), size(700));
-    assert_eq!([size(8), size(5_000), size(5_000_000)], ["under_1_KB", "under_1_MB", "over_1_MB"]);
+    assert_eq!(
+        [size(8), size(5_000), size(5_000_000)],
+        ["under_1_KB", "under_1_MB", "over_1_MB"]
+    );
 }
 
 #[test]

@@ -22,9 +22,22 @@ pub fn prepare(bytes: Vec<u8>) -> Option<Ready> {
     r.limits(limits);
     let img = r.decode().ok()?;
     let (width, height) = (img.width(), img.height());
-    let thumb = if width > THUMB || height > THUMB { to_png(&img.thumbnail(THUMB, THUMB))? } else { to_png(&img)? };
-    let png = if format == ImageFormat::Png { bytes } else { to_png(&img)? };
-    Some(Ready { png, thumb, width, height })
+    let thumb = if width > THUMB || height > THUMB {
+        to_png(&img.thumbnail(THUMB, THUMB))?
+    } else {
+        to_png(&img)?
+    };
+    let png = if format == ImageFormat::Png {
+        bytes
+    } else {
+        to_png(&img)?
+    };
+    Some(Ready {
+        png,
+        thumb,
+        width,
+        height,
+    })
 }
 
 pub(crate) fn to_png(img: &DynamicImage) -> Option<Vec<u8>> {
@@ -36,6 +49,10 @@ pub(crate) fn to_png(img: &DynamicImage) -> Option<Vec<u8>> {
 /// Windows apps often paste only BMP
 pub fn to_bmp(png: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    image::load_from_memory(png).ok()?.to_rgb8().write_to(&mut Cursor::new(&mut out), ImageFormat::Bmp).ok()?;
+    image::load_from_memory(png)
+        .ok()?
+        .to_rgb8()
+        .write_to(&mut Cursor::new(&mut out), ImageFormat::Bmp)
+        .ok()?;
     Some(out)
 }

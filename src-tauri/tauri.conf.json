@@ -21,6 +21,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENDRjYxMEMwNkQ1ODhDQUIKUldTcmpGaHR3QkQyekJPTmNHQk1hd3VYbit6WFNscm04REpjcmI5TVI1dkErdWFWa0ZZWW1Rd1UK",
       "endpoints": ["https://github.com/enizvk/clipekho/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
     }
   },

@@ -6,32 +6,67 @@ fn none() -> Exclusions {
     e.apps.clear();
     e
 }
-fn filter(e: &Exclusions) -> Filter { Filter::new(e, "/Users/me").unwrap() }
-fn text(s: &str) -> Payload { Payload { text: Some(s.into()), ..Default::default() } }
-fn files(f: &[&str]) -> Payload { Payload { files: f.iter().map(|s| s.to_string()).collect(), ..Default::default() } }
+fn filter(e: &Exclusions) -> Filter {
+    Filter::new(e, "/Users/me").unwrap()
+}
+fn text(s: &str) -> Payload {
+    Payload {
+        text: Some(s.into()),
+        ..Default::default()
+    }
+}
+fn files(f: &[&str]) -> Payload {
+    Payload {
+        files: f.iter().map(|s| s.to_string()).collect(),
+        ..Default::default()
+    }
+}
 fn content(kind: RuleKind, value: &str) -> Exclusions {
     let mut e = none();
-    e.content.push(ContentRule { on: true, name: "r".into(), kind, value: value.into() });
+    e.content.push(ContentRule {
+        on: true,
+        name: "r".into(),
+        kind,
+        value: value.into(),
+    });
     e
 }
 
 #[test]
-fn clips_up_to_200_mb_are_saved_by_default() { assert_eq!(Exclusions::default().other.max, 200); }
+fn clips_up_to_200_mb_are_saved_by_default() {
+    assert_eq!(Exclusions::default().other.max, 200);
+}
 
 #[test]
 fn private_and_temporary_clips_are_skipped_by_default() {
     let f = filter(&none());
-    assert!(f.skips_peek(&Peek { concealed: true, ..Default::default() }));
-    assert!(f.skips_peek(&Peek { transient: true, ..Default::default() }));
-    assert!(!f.skips_peek(&Peek { remote: true, ..Default::default() }));
+    assert!(f.skips_peek(&Peek {
+        concealed: true,
+        ..Default::default()
+    }));
+    assert!(f.skips_peek(&Peek {
+        transient: true,
+        ..Default::default()
+    }));
+    assert!(!f.skips_peek(&Peek {
+        remote: true,
+        ..Default::default()
+    }));
     assert!(!f.skips_peek(&Peek::default()));
 }
 
 #[test]
 fn an_app_rule_works_only_while_it_is_on() {
     let mut e = none();
-    e.apps.push(AppRule { id: "com.x.Vault".into(), name: "Vault".into(), on: true });
-    let peek = Peek { app: Some("com.x.vault".into()), ..Default::default() };
+    e.apps.push(AppRule {
+        id: "com.x.Vault".into(),
+        name: "Vault".into(),
+        on: true,
+    });
+    let peek = Peek {
+        app: Some("com.x.vault".into()),
+        ..Default::default()
+    };
     assert!(filter(&e).skips_peek(&peek));
     e.apps[0].on = false;
     assert!(!filter(&e).skips_peek(&peek));
@@ -44,10 +79,20 @@ fn password_managers_are_listed_but_off_until_the_user_turns_them_on() {
     e.apps.iter_mut().for_each(|a| a.on = true);
     let f = filter(&e);
     // Each system names apps its own way, as its front_app reports them
-    let ids = if cfg!(windows) { ["1Password.exe", "bitwarden.exe", "keepassxc.exe"] }
-        else { ["com.1password.1password", "com.bitwarden.desktop", "org.keepassxc.keepassxc"] };
+    let ids = if cfg!(windows) {
+        ["1Password.exe", "bitwarden.exe", "keepassxc.exe"]
+    } else {
+        [
+            "com.1password.1password",
+            "com.bitwarden.desktop",
+            "org.keepassxc.keepassxc",
+        ]
+    };
     for id in ids {
-        let peek = Peek { app: Some(id.into()), ..Default::default() };
+        let peek = Peek {
+            app: Some(id.into()),
+            ..Default::default()
+        };
         assert!(!off.skips_peek(&peek) && f.skips_peek(&peek), "{id}");
     }
 }
@@ -103,8 +148,14 @@ fn text_and_pattern_rules_check_text() {
 #[test]
 fn a_format_rule_checks_clipboard_types() {
     let f = filter(&content(RuleKind::Format, "com.example.phone"));
-    assert!(f.skips_peek(&Peek { formats: vec!["com.example.phone".into()], ..Default::default() }));
-    assert!(!f.skips_peek(&Peek { formats: vec!["public.text".into()], ..Default::default() }));
+    assert!(f.skips_peek(&Peek {
+        formats: vec!["com.example.phone".into()],
+        ..Default::default()
+    }));
+    assert!(!f.skips_peek(&Peek {
+        formats: vec!["public.text".into()],
+        ..Default::default()
+    }));
 }
 
 #[test]
@@ -134,8 +185,20 @@ fn blank_short_and_large_clips_are_skipped() {
 #[test]
 fn private_clips_from_1password_are_let_through_to_be_masked() {
     let f = filter(&Exclusions::default());
-    let tagged = Peek { concealed: true, formats: vec!["com.agilebits.onepassword".into()], ..Default::default() };
+    let tagged = Peek {
+        concealed: true,
+        formats: vec!["com.agilebits.onepassword".into()],
+        ..Default::default()
+    };
     assert!(!f.skips_peek(&tagged));
-    assert!(!f.skips_peek(&Peek { concealed: true, app: Some("1Password.exe".into()), ..Default::default() }));
-    assert!(f.skips_peek(&Peek { concealed: true, app: Some("com.other.vault".into()), ..Default::default() }));
+    assert!(!f.skips_peek(&Peek {
+        concealed: true,
+        app: Some("1Password.exe".into()),
+        ..Default::default()
+    }));
+    assert!(f.skips_peek(&Peek {
+        concealed: true,
+        app: Some("com.other.vault".into()),
+        ..Default::default()
+    }));
 }

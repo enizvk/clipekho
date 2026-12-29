@@ -7,7 +7,11 @@ use tauri::AppHandle;
 
 /// The temporary folder belongs to this account and is left out of backups. WebKit already uses the plain ID there.
 pub fn folder(app: &AppHandle) -> PathBuf {
-    std::env::temp_dir().join(format!("{}{}", app.config().identifier, if cfg!(debug_assertions) { ".dev-open" } else { ".open" }))
+    std::env::temp_dir().join(format!(
+        "{}{}",
+        app.config().identifier,
+        if cfg!(debug_assertions) { ".dev-open" } else { ".open" }
+    ))
 }
 
 pub fn write(folder: &Path, id: i64, text: &str) -> io::Result<String> {
@@ -22,7 +26,9 @@ pub fn write(folder: &Path, id: i64, text: &str) -> io::Result<String> {
     }
     dir.create(folder)?;
     let path = folder.join(format!("clip-{id}.txt"));
-    if path.exists() { fs::remove_file(&path)?; }
+    if path.exists() {
+        fs::remove_file(&path)?;
+    }
     new.open(&path)?.write_all(text.as_bytes())?;
     Ok(path.to_string_lossy().into())
 }
@@ -45,7 +51,11 @@ mod tests {
         let file = write(&root, 7, "a: 1\n").unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "a: 1\n");
         write(&root, 7, "short").unwrap();
-        assert_eq!(fs::read_to_string(&file).unwrap(), "short", "opened again, nothing old stays at the end");
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "short",
+            "opened again, nothing old stays at the end"
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

@@ -7,8 +7,16 @@ import { calls, defaults, install, setCanPaste, setDoomed, setImport, setNewer }
 import { SettingsWindow } from './Settings';
 
 let root: Root;
-const settle = () => act(async () => { await new Promise(r => setTimeout(r)); });
-const click = async (text: string) => { act(() => { [...document.querySelectorAll('button')].find(b => b.textContent === text)!.click(); }); await settle(); };
+const settle = () =>
+  act(async () => {
+    await new Promise(r => setTimeout(r));
+  });
+const click = async (text: string) => {
+  act(() => {
+    [...document.querySelectorAll('button')].find(b => b.textContent === text)!.click();
+  });
+  await settle();
+};
 const saved = () => calls.filter(c => c.cmd === 'set_settings');
 
 beforeEach(async () => {
@@ -30,7 +38,9 @@ describe('accessibility access', () => {
     await click('General');
     expect(document.body.textContent).toContain('Accessibility access');
     setCanPaste(true);
-    act(() => { window.dispatchEvent(new Event('focus')); });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
     await settle();
     expect(document.body.textContent).not.toContain('Accessibility access');
   });
@@ -47,7 +57,9 @@ describe('check for updates from the menu bar', () => {
     expect(document.body.textContent).toContain('Up to date');
   });
   it('checks when Settings is already open', async () => {
-    await act(async () => { await emit('settings-page', 'check'); });
+    await act(async () => {
+      await emit('settings-page', 'check');
+    });
     await settle();
     expect(document.body.textContent).toContain('Up to date');
     expect(checks()).toBe(1);
@@ -56,15 +68,16 @@ describe('check for updates from the menu bar', () => {
 
 describe('settings import', () => {
   it('asks before it replaces anything and says how many clips would go', async () => {
-    setImport({ settings: { ...defaults, dense: false }, deletes: 3 });
+    setImport({ settings: { ...defaults, dense: false }, deletes: 3, weaker: ['Private clips: saved'] });
     await click('Import…');
     expect(saved()).toHaveLength(0);
     expect(document.body.textContent).toContain('3 clips');
+    expect(document.body.textContent).toContain('privacy weaker. Private clips: saved.');
     await click('Replace and delete');
     expect((saved()[0]!.args.settings as typeof defaults).dense).toBe(false);
   });
   it('changes nothing after Cancel, or when no file was chosen', async () => {
-    setImport({ settings: defaults, deletes: 0 });
+    setImport({ settings: defaults, deletes: 0, weaker: [] });
     await click('Import…');
     await click('Cancel');
     setImport(null);
@@ -79,14 +92,18 @@ describe('settings title', () => {
     const title = document.querySelector('.titlebar')!;
     expect(title.textContent).toBe('Clipekho Settings');
     expect(title.querySelector('img')?.getAttribute('src')).toContain('128x128');
-    act(() => { title.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); });
+    act(() => {
+      title.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    });
     expect(calls.some(c => c.cmd === 'drag')).toBe(true);
   });
 });
 
 describe('maximum clips', () => {
   it('lists up to 5,000 and shows a bigger limit as custom', async () => {
-    await act(async () => { await api.setSettings({ ...defaults, max: 25_000 }); });
+    await act(async () => {
+      await api.setSettings({ ...defaults, max: 25_000 });
+    });
     await click('History');
     const pick = document.querySelector<HTMLSelectElement>('select[aria-label="Maximum clips"]')!;
     expect([...pick.options].map(o => o.value)).toEqual(['100', '250', '500', '1000', '2500', '5000', 'custom']);
@@ -98,7 +115,8 @@ describe('maximum clips', () => {
 describe('about page', () => {
   it('names the author, the license and the version', async () => {
     await click('About');
-    for (const t of ['Eniz Karadzha', 'never sends your clips anywhere', 'GPL-3.0', 'Version 1.0.0']) expect(document.body.textContent).toContain(t);
+    for (const t of ['Eniz Karadzha', 'never sends your clips anywhere', 'GPL-3.0', 'Version 1.0.0'])
+      expect(document.body.textContent).toContain(t);
   });
   it('opens its links by name, so the page can not send its own address', async () => {
     await click('About');
@@ -146,26 +164,45 @@ describe('opening a page from the menu bar', () => {
 
 describe('deleting passwords', () => {
   const pick = () => document.querySelector<HTMLSelectElement>('select[aria-label="Secrets"]')!;
-  const choose = async (v: string) => { act(() => { pick().value = v; pick().dispatchEvent(new Event('change', { bubbles: true })); }); await settle(); };
+  const choose = async (v: string) => {
+    act(() => {
+      pick().value = v;
+      pick().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  };
   const last = () => saved().at(-1)!.args.settings as typeof defaults;
   const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Minutes"]')!;
-  const type = (v: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), v);
-    field().dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  const type = (v: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), v);
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+    });
 
   it('offers short times and a custom one', async () => {
     await click('Privacy');
-    expect([...pick().options].map(o => o.value)).toEqual(['one', 'two', 'three', 'five', 'minutes', 'hour', 'custom', 'never']);
+    expect([...pick().options].map(o => o.value)).toEqual([
+      'one',
+      'two',
+      'three',
+      'five',
+      'minutes',
+      'hour',
+      'custom',
+      'never',
+    ]);
   });
   it('starts custom at the current time and saves only when you leave the field', async () => {
     await click('Privacy');
     await choose('custom');
     expect([last().secrets, last().secretsMinutes, field().value]).toEqual(['custom', 10, '10']);
     const before = saved().length;
-    type('3'); type('30');
+    type('3');
+    type('30');
     expect(saved()).toHaveLength(before);
-    act(() => { field().dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+    act(() => {
+      field().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
     await settle();
     expect(last().secretsMinutes).toBe(30);
   });
@@ -187,10 +224,17 @@ describe('more secret formats', () => {
     await click('Privacy');
     const all = [...document.querySelectorAll<HTMLSelectElement>('.formats select')];
     expect(all.length).toBeGreaterThan(10);
-    expect(all.filter(s => s.value === 'mask').map(s => s.getAttribute('aria-label'))).toEqual(['Card number', 'API key or token', 'Private key']);
+    expect(all.filter(s => s.value === 'mask').map(s => s.getAttribute('aria-label'))).toEqual([
+      'Card number',
+      'API key or token',
+      'Private key',
+    ]);
     expect(all.filter(s => s.value === 'off').length).toBe(all.length - 3);
     expect([...pick().options].map(o => o.textContent)).toEqual(['Off', 'Mask', "Don't save"]);
-    act(() => { pick().value = 'skip'; pick().dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => {
+      pick().value = 'skip';
+      pick().dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await settle();
     expect((saved().at(-1)!.args.settings as typeof defaults).formats).toEqual({ auth_header: 'skip' });
   });
@@ -208,7 +252,13 @@ describe('settings tabs', () => {
 
 describe('privacy changes that would delete clips', () => {
   const pick = () => document.querySelector<HTMLSelectElement>('select[aria-label="Authorization header"]')!;
-  const choose = async () => { act(() => { pick().value = 'skip'; pick().dispatchEvent(new Event('change', { bubbles: true })); }); await settle(); };
+  const choose = async () => {
+    act(() => {
+      pick().value = 'skip';
+      pick().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  };
   it('asks first, and Cancel changes nothing', async () => {
     setDoomed(2);
     await click('Privacy');
@@ -239,9 +289,19 @@ describe('privacy examples', () => {
 describe('privacy groups', () => {
   it('lists every option under its type, with keys and cards masked to start with', async () => {
     await click('Privacy');
-    expect([...document.querySelectorAll('.formats h3')].map(h => h.textContent)).toEqual(['Cards', 'Passwords', 'Keys and tokens', 'Web requests']);
+    expect([...document.querySelectorAll('.formats h3')].map(h => h.textContent)).toEqual([
+      'Cards',
+      'Passwords',
+      'Keys and tokens',
+      'Web requests',
+    ]);
     const value = (name: string) => document.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)?.value;
-    expect([value('API key or token'), value('Private key'), value('Card number'), value('Cookie')]).toEqual(['mask', 'mask', 'mask', 'off']);
+    expect([value('API key or token'), value('Private key'), value('Card number'), value('Cookie')]).toEqual([
+      'mask',
+      'mask',
+      'mask',
+      'off',
+    ]);
   });
 });
 
@@ -277,7 +337,10 @@ describe('font', () => {
     await click('Appearance');
     const pick = document.querySelector<HTMLSelectElement>('select[aria-label="Font"]')!;
     expect([...pick.options].map(o => o.text)).toEqual(['System font', 'Arial', 'Avenir Next', 'Georgia', 'Menlo']);
-    act(() => { pick.value = 'Georgia'; pick.dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => {
+      pick.value = 'Georgia';
+      pick.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await settle();
     expect((saved().at(-1)!.args.settings as typeof defaults).font).toBe('Georgia');
   });
@@ -328,13 +391,16 @@ describe('groups on each page', () => {
     ['History', ['Limits', 'Clear history']],
     ['Exclusions', ['Marked by apps', 'Text and size']],
     ['Privacy', ['Security', 'Hidden clips', 'Cards', 'Passwords', 'Keys and tokens', 'Web requests']],
-    ['Updates', []], ['About', []],
+    ['Updates', []],
+    ['About', []],
   ])('%s', async (page, titles) => {
     await click(page);
     const heads = [...document.querySelectorAll('.pane h3')];
     expect(heads.map(h => h.textContent)).toEqual(titles);
     expect(heads.every(h => h.querySelector('svg'))).toBe(true);
-    expect([...document.querySelectorAll('.pane .row')].every(r => r.closest('.group') || r.closest('.end'))).toBe(true);
+    expect([...document.querySelectorAll('.pane .row')].every(r => r.closest('.group') || r.closest('.end'))).toBe(
+      true,
+    );
   });
 });
 
@@ -343,7 +409,9 @@ describe('private clips', () => {
     await click('Exclusions');
     expect(document.querySelector('[aria-label="Private clips"]')).toBeNull();
     await click('Privacy');
-    const box = document.querySelector<HTMLInputElement>('section[aria-label="Hidden clips"] [aria-label="Private clips"]')!;
+    const box = document.querySelector<HTMLInputElement>(
+      'section[aria-label="Hidden clips"] [aria-label="Private clips"]',
+    )!;
     const before = box.checked;
     act(() => box.click());
     await settle();

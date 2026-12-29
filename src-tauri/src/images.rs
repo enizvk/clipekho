@@ -19,13 +19,29 @@ pub fn serve(app: &AppHandle, path: &str, reply: UriSchemeResponder) {
     let png = |b| ("image/png", b);
     let found = match what {
         "icon" => os::app_icon(id).map(png),
-        "thumb" => id.parse().ok().and_then(|id| shared(app).history().thumb(id).ok()?).map(png),
-        "full" => id.parse().ok().and_then(|id| shared(app).history().payload(id).ok()?.image).map(png),
+        "thumb" => id
+            .parse()
+            .ok()
+            .and_then(|id| shared(app).history().thumb(id).ok()?)
+            .map(png),
+        "full" => id
+            .parse()
+            .ok()
+            .and_then(|id| shared(app).history().payload(id).ok()?.image)
+            .map(png),
         "file" | "filethumb" => {
-            let file = id.parse().ok().and_then(|id| shared(app).history().payload(id).ok()?.files.into_iter().next()).map(PathBuf::from);
+            let file = id
+                .parse()
+                .ok()
+                .and_then(|id| shared(app).history().payload(id).ok()?.files.into_iter().next())
+                .map(PathBuf::from);
             let small = what == "filethumb";
             // Disks can be slow, and macOS may ask the user first
-            thread::spawn(move || reply.respond(response(file.and_then(|f| if small { thumb(&f) } else { files::picture(&f) }))));
+            thread::spawn(move || {
+                reply.respond(response(
+                    file.and_then(|f| if small { thumb(&f) } else { files::picture(&f) }),
+                ))
+            });
             return;
         }
         _ => None,
@@ -34,10 +50,19 @@ pub fn serve(app: &AppHandle, path: &str, reply: UriSchemeResponder) {
 }
 
 fn response(found: Option<Picture>) -> Response<Vec<u8>> {
-    let status = if found.is_some() { StatusCode::OK } else { StatusCode::NOT_FOUND };
+    let status = if found.is_some() {
+        StatusCode::OK
+    } else {
+        StatusCode::NOT_FOUND
+    };
     let (mime, body) = found.unwrap_or(("image/png", Vec::new()));
     // Decrypted pictures must not end up in a disk cache
-    Response::builder().status(status).header(header::CONTENT_TYPE, mime).header(header::CACHE_CONTROL, "no-store").body(body).expect("valid headers")
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(body)
+        .expect("valid headers")
 }
 
 /// Recent thumbnails, in memory only. The lock also keeps it to one big decode at a time.
@@ -46,9 +71,13 @@ fn thumb(path: &Path) -> Option<Picture> {
     const MAX: usize = 60;
     let changed = path.metadata().ok()?.modified().ok()?;
     let mut recent = RECENT.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, _, p)) = recent.iter().find(|(f, t, _)| f == path && *t == changed) { return Some(p.clone()); }
+    if let Some((_, _, p)) = recent.iter().find(|(f, t, _)| f == path && *t == changed) {
+        return Some(p.clone());
+    }
     let p = files::thumb(path)?;
-    if recent.len() == MAX { recent.pop_front(); }
+    if recent.len() == MAX {
+        recent.pop_front();
+    }
     recent.push_back((path.into(), changed, p.clone()));
     Some(p)
 }

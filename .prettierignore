@@ -1,0 +1,10 @@
+dist
+target
+node_modules
+design
+docs
+README.md
+.claude
+src-tauri/gen
+src/examples.json
+src/icons.svg

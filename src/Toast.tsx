@@ -8,7 +8,13 @@ export function Toast({ hex }: { hex: string }) {
   const [text, setText] = useState(() => decode(hex));
   useEffect(() => {
     const stop = listen<string>('toast', e => setText(e.payload));
-    return () => { void stop.then(f => f()); };
+    return () => {
+      void stop.then(f => f());
+    };
   }, []);
-  return <div className="toast" role="status">{text}</div>;
+  return (
+    <div className="toast" role="status">
+      {text}
+    </div>
+  );
 }

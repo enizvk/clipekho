@@ -7,18 +7,29 @@ use std::time::Duration;
 use clipekho_platform as os;
 use tauri::AppHandle;
 
-use crate::{log, menu};
 use crate::state::shared;
+use crate::{log, menu};
 
 /// What the menu bar icon says
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Look { Normal, Hidden, Exposed }
-
-pub fn look(shared: bool, hides: bool) -> Look {
-    match (shared, hides) { (false, _) => Look::Normal, (true, true) => Look::Hidden, (true, false) => Look::Exposed }
+pub enum Look {
+    Normal,
+    Hidden,
+    Exposed,
 }
 
-pub fn now(app: &AppHandle) -> Look { let s = shared(app); look(s.screen_shared.load(Relaxed), s.settings().hide_from_capture) }
+pub fn look(shared: bool, hides: bool) -> Look {
+    match (shared, hides) {
+        (false, _) => Look::Normal,
+        (true, true) => Look::Hidden,
+        (true, false) => Look::Exposed,
+    }
+}
+
+pub fn now(app: &AppHandle) -> Look {
+    let s = shared(app);
+    look(s.screen_shared.load(Relaxed), s.settings().hide_from_capture)
+}
 
 pub fn watch(app: &AppHandle) {
     loop {
@@ -26,7 +37,10 @@ pub fn watch(app: &AppHandle) {
         if shared(app).screen_shared.swap(on, Relaxed) != on {
             log::note("screen_shared", &[("on", on.into())]);
             if now(app) == Look::Hidden && !os::less_motion() {
-                for i in 1..12u8 { menu::draw_tray(app, f32::from(i) / 12.0); thread::sleep(Duration::from_millis(40)); }
+                for i in 1..12u8 {
+                    menu::draw_tray(app, f32::from(i) / 12.0);
+                    thread::sleep(Duration::from_millis(40));
+                }
             }
             menu::refresh_tray(app);
         }
@@ -46,18 +60,26 @@ pub fn cross_out(rgba: &mut [u8], width: usize, part: f32) {
         let away = (x - near).hypot(y - near);
         let cover = |half: f32| (half + 0.5 - away).clamp(0.0, 1.0);
         let kept = f32::from(p[3]) * (1.0 - cover(GAP));
-        if cover(LINE) > 0.0 { p[..3].fill(0); }
+        if cover(LINE) > 0.0 {
+            p[..3].fill(0);
+        }
         p[3] = kept.max(255.0 * cover(LINE)) as u8;
     }
 }
 
-pub fn redden(rgba: &mut [u8]) { for p in rgba.as_chunks_mut::<4>().0 { p[..3].copy_from_slice(&[226, 60, 55]); } }
+pub fn redden(rgba: &mut [u8]) {
+    for p in rgba.as_chunks_mut::<4>().0 {
+        p[..3].copy_from_slice(&[226, 60, 55]);
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     const W: usize = 44;
-    fn alpha(p: &[u8], x: usize, y: usize) -> u8 { p[(y * W + x) * 4 + 3] }
+    fn alpha(p: &[u8], x: usize, y: usize) -> u8 {
+        p[(y * W + x) * 4 + 3]
+    }
 
     #[test]
     fn the_icon_warns_only_when_others_can_see_the_app() {

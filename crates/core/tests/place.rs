@@ -1,8 +1,15 @@
 use clipekho_core::place::{Rect, between, cards_width, panel_size, place, remember_size, resize};
 use clipekho_core::settings::{OpenAt, Settings, Style};
 
-const SCREEN: Rect = Rect { x: 0.0, y: 25.0, w: 1440.0, h: 800.0 };
-fn at(o: OpenAt, cursor: (f64, f64), last: Option<(f64, f64)>) -> (f64, f64) { place(o, SCREEN, (520.0, 440.0), cursor, last) }
+const SCREEN: Rect = Rect {
+    x: 0.0,
+    y: 25.0,
+    w: 1440.0,
+    h: 800.0,
+};
+fn at(o: OpenAt, cursor: (f64, f64), last: Option<(f64, f64)>) -> (f64, f64) {
+    place(o, SCREEN, (520.0, 440.0), cursor, last)
+}
 
 #[test]
 fn fixed_places_are_centered() {
@@ -69,7 +76,12 @@ fn a_remembered_size_still_fits_a_small_screen() {
     assert_eq!(panel_size(&s, SCREEN), (1416.0, 776.0));
 }
 
-const PANEL: Rect = Rect { x: 400.0, y: 200.0, w: 520.0, h: 442.0 };
+const PANEL: Rect = Rect {
+    x: 400.0,
+    y: 200.0,
+    w: 520.0,
+    h: 442.0,
+};
 fn drag(edge: &str, d: (f64, f64)) -> (f64, f64, f64, f64) {
     let r = resize(PANEL, edge, d, (400.0, 260.0), SCREEN);
     (r.x, r.y, r.w, r.h)
@@ -93,8 +105,16 @@ fn resizing_stops_at_the_smallest_size_and_the_screen_edge() {
 
 #[test]
 fn a_glide_starts_and_ends_exactly_and_slows_down() {
-    let to = Rect { x: 270.0, y: 200.0, w: 780.0, h: 442.0 };
-    let at = |t| { let r = between(PANEL, to, t); (r.x, r.y, r.w, r.h) };
+    let to = Rect {
+        x: 270.0,
+        y: 200.0,
+        w: 780.0,
+        h: 442.0,
+    };
+    let at = |t| {
+        let r = between(PANEL, to, t);
+        (r.x, r.y, r.w, r.h)
+    };
     assert_eq!(at(0.0), (400., 200., 520., 442.));
     assert_eq!(at(1.0), (270., 200., 780., 442.));
     assert_eq!(at(9.0), at(1.0), "a late frame must not overshoot");

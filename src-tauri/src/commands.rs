@@ -246,7 +246,7 @@ fn set_title(app: AppHandle, id: i64, title: String) -> Reply {
 }
 #[tauri::command]
 fn edit_text(app: AppHandle, id: i64, text: String) -> Reply {
-    change(&app, |h| h.edit_text(id, &text))
+    change(&app, |h| h.edit_text(id, &text, now()))
 }
 #[tauri::command]
 fn set_list(app: AppHandle, id: i64, list: Option<i64>) -> Reply {

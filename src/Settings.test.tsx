@@ -374,6 +374,17 @@ describe('frosted glass on a system without transparency', () => {
   });
 });
 
+describe('see-through panel on Windows', () => {
+  it('has no blur to promise, and keeps the opacity slider', async () => {
+    const start = await api.start();
+    act(() => root.render(<SettingsWindow key="windows" start={{ ...start, os: 'windows' }} />));
+    await click('Appearance');
+    expect(document.querySelector('[aria-label="See-through panel"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Opacity"]')).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/frosted|blurred/i);
+  });
+});
+
 describe('typo search', () => {
   it('can be turned off', async () => {
     await click('General');

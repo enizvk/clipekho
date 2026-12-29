@@ -121,7 +121,7 @@ fn older_settings_get_a_frosted_panel_that_is_easy_to_read() {
         &Settings::default(),
     )
     .unwrap();
-    assert_eq!((s.frosted, s.opacity), (true, 50));
+    assert_eq!((s.frosted, s.opacity), (true, if cfg!(windows) { 85 } else { 50 }));
 }
 
 #[test]

@@ -18,7 +18,7 @@ const RADIUS: f64 = 20.0;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let zoom = shared(app).settings().zoom();
-    let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
+    let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("Clipekho")
         .decorations(false)
         .transparent(true)
@@ -30,30 +30,32 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .accept_first_mouse(true)
         .visible(false)
         .focused(false)
-        .effects(effects(zoom))
+        // The Windows shadow has its own corners, which would show around a see-through panel
+        .shadow(!cfg!(windows))
         .inner_size(520.0, 442.0)
-        .content_protected(shared(app).settings().hide_from_capture)
-        .build()?;
-    w.set_zoom(zoom)
+        .content_protected(shared(app).settings().hide_from_capture);
+    if let Some(e) = effects(cfg!(windows), zoom) {
+        b = b.effects(e);
+    }
+    b.build()?.set_zoom(zoom)
 }
 
-fn effects(zoom: f64) -> WindowEffectsConfig {
-    let effect = if cfg!(windows) {
-        Effect::Acrylic
-    } else {
-        Effect::HudWindow
-    };
-    WindowEffectsConfig {
-        effects: vec![effect],
+/// Windows gets none: its Acrylic blur failed in the dark theme. The page's opacity is enough there.
+fn effects(windows: bool, zoom: f64) -> Option<WindowEffectsConfig> {
+    (!windows).then(|| WindowEffectsConfig {
+        effects: vec![Effect::HudWindow],
         state: Some(EffectState::Active),
         radius: Some(RADIUS * zoom),
         ..Default::default()
-    }
+    })
 }
 
 pub fn rescale(app: &AppHandle, zoom: f64) {
     let Some(w) = window(app) else { return };
-    let _ = (w.set_zoom(zoom), w.set_effects(effects(zoom)));
+    let _ = w.set_zoom(zoom);
+    if let Some(e) = effects(cfg!(windows), zoom) {
+        let _ = w.set_effects(e);
+    }
 }
 
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -402,4 +404,15 @@ pub fn moved(app: &AppHandle) {
             s.last_cards = Some(p)
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_macos_gets_a_blur_effect() {
+        assert!(effects(false, 1.0).is_some());
+        assert!(effects(true, 1.0).is_none());
+    }
 }

@@ -172,7 +172,8 @@ impl Default for Settings {
             fuzzy: true,
             hide_from_capture: true,
             frosted: true,
-            opacity: 50,
+            // Windows shows the desktop without blur, so it needs more cover to stay readable
+            opacity: if cfg!(windows) { 85 } else { 50 },
             direct: true,
             paste_as: PasteAs::Original,
             interval: 250,

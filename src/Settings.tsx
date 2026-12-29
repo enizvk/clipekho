@@ -194,6 +194,7 @@ function Appearance({ s, save, start }: PageProps) {
   // An imported font may be missing on this computer
   const missing: [string, string][] =
     s.font && !fonts?.includes(s.font) ? [[s.font, fonts ? `${s.font} (not installed)` : s.font]] : [];
+  const glass = start.os === 'windows' ? 'See-through panel' : 'Frosted glass';
   return (
     <>
       <Group title="Theme and size" icon="color">
@@ -238,15 +239,19 @@ function Appearance({ s, save, start }: PageProps) {
       </Group>
       <Group title="Panel" icon="preview">
         <Line
-          name="Frosted glass"
-          note="Lets a blurred view of your desktop show through the panel."
+          name={glass}
+          note={
+            start.os === 'windows'
+              ? 'Lets your desktop show through the panel.'
+              : 'Lets a blurred view of your desktop show through the panel.'
+          }
           bad={
             s.frosted && start.noGlass
               ? 'The panel stays solid because Reduce transparency is on in System Settings > Accessibility > Display.'
               : undefined
           }
         >
-          <Switch name="Frosted glass" on={s.frosted} onChange={frosted => save({ frosted })} />
+          <Switch name={glass} on={s.frosted} onChange={frosted => save({ frosted })} />
         </Line>
         {s.frosted && (
           <Line name="Opacity" note="Lower shows more of the desktop. Higher is easier to read.">

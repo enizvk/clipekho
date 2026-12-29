@@ -132,7 +132,7 @@ pub struct Meta {
     pub app: Option<String>,
     pub app_id: Option<String>,
     pub created: i64,
-    /// When a privacy change hid this clip. 0 when it was hidden at the copy, or not at all.
+    /// When an edit or a privacy change may have hidden this clip. 0 when neither happened.
     pub hidden_at: i64,
     /// Last copy or paste
     pub at: i64,

@@ -480,7 +480,7 @@ fn editing_changes_the_text_and_drops_old_formatting() {
     let mut c = cap("hello");
     c.payload.html = Some("<b>hello</b>".into());
     let id = b.h.add(c, NOW).unwrap().unwrap();
-    b.h.edit_text(id, "https://tauri.app").unwrap();
+    b.h.edit_text(id, "https://tauri.app", NOW).unwrap();
     let b = reopen(b);
     let p = b.h.payload(id).unwrap();
     assert_eq!((p.text.as_deref(), p.html), (Some("https://tauri.app"), None));
@@ -492,16 +492,20 @@ fn editing_changes_the_text_and_drops_old_formatting() {
 fn editing_into_a_secret_hides_it_and_starts_the_timer() {
     let mut b = new();
     let id = b.h.add(cap("hello"), NOW).unwrap().unwrap();
-    b.h.edit_text(id, "AKIAIOSFODNN7EXAMPLE").unwrap();
+    // The clip is older than secrets may get
+    let edited = NOW + 60 * MIN;
+    b.h.edit_text(id, "AKIAIOSFODNN7EXAMPLE", edited).unwrap();
     assert!(!b.h.query(&Query::default())[0].text.contains("AKIA"));
-    assert_eq!(b.h.expire(NOW + 10 * MIN).unwrap(), 1);
+    let mut b = reopen(b);
+    assert_eq!(b.h.expire(edited + 9 * MIN).unwrap(), 0);
+    assert_eq!(b.h.expire(edited + 10 * MIN).unwrap(), 1);
 }
 
 #[test]
 fn blank_edits_and_edits_of_other_kinds_are_refused() {
     let mut b = new();
     let id = b.h.add(cap("hello"), NOW).unwrap().unwrap();
-    assert!(b.h.edit_text(id, "  ").is_err());
+    assert!(b.h.edit_text(id, "  ", NOW).is_err());
     let f = Captured {
         payload: Payload {
             files: vec!["/a.txt".into()],
@@ -510,7 +514,7 @@ fn blank_edits_and_edits_of_other_kinds_are_refused() {
         ..Default::default()
     };
     let f = b.h.add(f, NOW).unwrap().unwrap();
-    assert!(b.h.edit_text(f, "x").is_err());
+    assert!(b.h.edit_text(f, "x", NOW).is_err());
 }
 
 #[test]

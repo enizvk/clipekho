@@ -290,7 +290,7 @@ impl History {
     }
 
     /// Replaces the text. The old formatting would not match, so it goes away.
-    pub fn edit_text(&mut self, id: i64, text: &str) -> Result<()> {
+    pub fn edit_text(&mut self, id: i64, text: &str, now: i64) -> Result<()> {
         let i = self.find(id)?;
         let old = self.clips[i].meta.clone();
         if matches!(old.kind, Kind::Image | Kind::File) {
@@ -312,6 +312,7 @@ impl History {
         let (mut meta, payload, _) = describe(c, old.at).ok_or(Error::Invalid("The text can't be empty."))?;
         // You are editing a saved clip, so "don't save" only hides it
         self.judge(&mut meta, &payload);
+        meta.hidden_at = now;
         // The same text in another clip would make a duplicate
         if let Some(twin) = self
             .clips

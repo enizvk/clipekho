@@ -37,7 +37,28 @@ On macOS you can also install or update with one command, which gets no warning.
 curl -fsSL https://raw.githubusercontent.com/enizvk/clipekho/main/scripts/install-mac.sh | bash
 ```
 
-The builds are not signed by Apple or Microsoft, so your system warns you or blocks the first start. On macOS, direct paste needs Accessibility access. The Windows shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
+The builds have no Apple or Microsoft certificate, so your system can't tell who made them and warns you.
+
+**macOS**
+
+1. Open the `.dmg` and drag **Clipekho** to **Applications**.
+2. Open Clipekho.
+   - macOS says it was not opened. Click **Done**.
+   - Open **System Settings > Privacy & Security**, scroll to **Security** and click **Open Anyway**. The button stays for about an hour.
+   - Click **Open Anyway** again if asked, then enter your Mac password.
+3. For direct paste, allow **Accessibility** in **System Settings > Privacy & Security**.
+
+On macOS 13 or 14, right-click **Clipekho** and choose **Open** instead. After an update, macOS may ask to use your keychain. Click **Always Allow**.
+
+**Windows**
+
+1. If the browser holds the download, open its **…** menu and choose **Keep**.
+2. Run the `-setup.exe` file. On "Windows protected your PC", click **More info**, then **Run anyway**.
+3. Press <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd> to open Clipekho.
+
+If there is no **Run anyway** button, Smart App Control or your workplace blocks unsigned apps.
+
+Step-by-step help: [macOS](https://soft.eniz.eu/install/#clipekho-mac) · [Windows](https://soft.eniz.eu/install/#clipekho-windows)
 
 To report a problem, turn on **Settings > General > Keep a log**, repeat the problem, click **Save a copy…** and attach the file to an [issue](https://github.com/enizvk/clipekho/issues). The log never holds clips, passwords, searches, file names or app names.
 

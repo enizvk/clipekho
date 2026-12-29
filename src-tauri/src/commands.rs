@@ -79,7 +79,7 @@ fn query(app: AppHandle, query: Query, offset: usize, limit: usize) -> Page {
 }
 
 #[tauri::command]
-fn full_text(app: AppHandle, id: i64) -> Reply<String> { Ok(cut(&shared(&app).history().payload(id).map_err(say)?.text.unwrap_or_default(), PREVIEW_TEXT)) }
+async fn full_text(app: AppHandle, id: i64) -> Reply<String> { Ok(cut(&shared(&app).history().preview_text(id).map_err(say)?, PREVIEW_TEXT)) }
 
 #[derive(Serialize)]
 struct FileLook { kind: &'static str, text: Option<String> }
@@ -117,9 +117,11 @@ fn copy_clip(app: AppHandle, id: i64, plain: bool) -> Reply {
 #[derive(Serialize)]
 struct Safe { text: String, count: usize }
 
+/// Async, so a slow search never blocks the window
 #[tauri::command]
-fn safe_text(app: AppHandle, id: i64) -> Reply<Safe> {
-    let (text, count) = shared(&app).history().safe_text(id).map_err(say)?;
+async fn safe_text(app: AppHandle, id: i64) -> Reply<Safe> {
+    let source = shared(&app).history().safe_source(id).map_err(say)?;
+    let (text, count) = source.redact();
     Ok(Safe { text: cut(&text, PREVIEW_TEXT), count })
 }
 

@@ -14,7 +14,7 @@ use crate::images;
 use crate::redact::redact;
 use crate::settings::Settings;
 use crate::store::Store;
-use crate::{Error, Key, Kind, List, Meta, Payload, Result};
+use crate::{Error, Key, Kind, List, Meta, Payload, Result, SCAN};
 
 pub const UNDO_MS: i64 = 5000;
 /// Longest text kept in memory for the list and search
@@ -97,16 +97,19 @@ impl History {
         exact
     }
 
-    /// The text of a clip with its secrets replaced, and how many there were
-    pub fn safe_text(&self, id: i64) -> Result<(String, usize)> {
-        let secret = self.get(id)?.secret.as_deref();
+    /// The text for the preview. A huge clip shows only its start, which is already in memory.
+    pub fn preview_text(&self, id: i64) -> Result<String> {
+        let m = self.get(id)?;
+        if m.size > SCAN as u64 && m.secret.is_none() { return Ok(m.text.clone()); }
+        Ok(self.payload(id)?.text.unwrap_or_default())
+    }
+
+    /// What "Paste safely" works on. Too big fails, because a half checked text is not safe.
+    pub fn safe_source(&self, id: i64) -> Result<SafeSource> {
+        let m = self.get(id)?;
+        if m.size > SCAN as u64 { return Err(Error::Invalid("Only text up to 1 MB can be pasted safely.")); }
         let text = self.payload(id)?.text.filter(|t| !t.is_empty()).ok_or(Error::Invalid("Only text can be pasted safely."))?;
-        if secret == Some("1Password") { return Ok(("[PASSWORD]".into(), 1)); }
-        match redact(&text) {
-            // It is hidden for a reason, so it never goes out as it is
-            (_, 0) if secret.is_some() => Ok(("[SECRET]".into(), 1)),
-            safe => Ok(safe),
-        }
+        Ok(SafeSource { text, secret: m.secret.clone() })
     }
 
     /// The newest image whose text was not read yet
@@ -341,6 +344,20 @@ impl History {
 
 /// A clip that is ready to save. Making one can be slow for big images, so do it without holding the history.
 pub struct Ready(Meta, Payload, Option<Vec<u8>>);
+/// Kept apart from the history, so the slow search runs without holding it
+pub struct SafeSource { text: String, secret: Option<String> }
+impl SafeSource {
+    /// The text with its secrets replaced, and how many there were
+    pub fn redact(self) -> (String, usize) {
+        if self.secret.as_deref() == Some("1Password") { return ("[PASSWORD]".into(), 1); }
+        match redact(&self.text) {
+            // It is hidden for a reason, so it never goes out as it is
+            (_, 0) if self.secret.is_some() => ("[SECRET]".into(), 1),
+            safe => safe,
+        }
+    }
+}
+
 pub fn prepare(c: Captured, now: i64) -> Option<Ready> { describe(c, now).map(|(m, p, t)| Ready(m, p, t)) }
 
 /// A copied image file is a file and an image

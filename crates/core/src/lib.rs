@@ -28,6 +28,10 @@ use serde::{Deserialize, Serialize};
 
 pub use crypto::Key;
 
+/// Only this much of a text is searched for secrets, or a huge copy would freeze the app
+pub const SCAN: usize = 1024 * 1024;
+fn head(text: &str) -> &str { &text[..text.floor_char_boundary(SCAN)] }
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("The encryption key does not match this history.")]

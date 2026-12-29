@@ -15,7 +15,7 @@ macOS and Windows · free and open source
 </div>
 
 > [!NOTE]
-> Clipekho is in beta, and only tested on macOS so far. The Windows version has not been tried on a real computer yet.
+> Clipekho is in beta.
 
 - Every clip is encrypted. No account, sync, tracking or ads.
 - Common secrets are hidden and then deleted. Clipekho is hidden during screen sharing on a best-effort basis.

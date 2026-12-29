@@ -50,9 +50,29 @@ jobs:
           path: out
           if-no-files-found: error
 
+  # Signs the Mac app with our certificate. No project packages run here, so they never see the key.
+  sign-mac:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: macOS, path: out }
+      - env:
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+        run: bash scripts/sign-mac.sh out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macOS
+          path: out
+          overwrite: true
+          if-no-files-found: error
+
   # Signs the finished files. Only the Tauri command line tool runs here, without any install scripts.
   release:
-    needs: build
+    needs: sign-mac
     runs-on: ubuntu-latest
     permissions:
       contents: write

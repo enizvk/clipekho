@@ -13,4 +13,5 @@ design/
 *.key
 *.pem
 *.p12
+MAC_SIGN_*
 *.db

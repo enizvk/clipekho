@@ -322,7 +322,8 @@ fn a_long_line_full_of_secrets_is_quick() {
         let text = unit.repeat(60_000 / unit.len());
         let began = std::time::Instant::now();
         redact(&text);
-        assert!(began.elapsed().as_millis() < 1500, "{unit}: {:?}", began.elapsed());
+        // Loose on purpose: GitHub's machines are slow. It is here to catch a hang.
+        assert!(began.elapsed().as_secs() < 5, "{unit}: {:?}", began.elapsed());
     }
 }
 

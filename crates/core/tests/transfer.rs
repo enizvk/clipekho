@@ -121,7 +121,7 @@ fn older_settings_get_a_frosted_panel_that_is_easy_to_read() {
         &Settings::default(),
     )
     .unwrap();
-    assert_eq!((s.frosted, s.opacity), (true, if cfg!(windows) { 85 } else { 50 }));
+    assert_eq!((s.frosted, s.opacity), (true, if cfg!(windows) { 80 } else { 50 }));
 }
 
 #[test]
@@ -179,4 +179,7 @@ fn a_change_touches_only_its_own_settings() {
     let new = now.with(part(r#"{"opacity": 80, "keep": null}"#)).unwrap();
     assert_eq!((new.paused, new.opacity, new.keep), (true, 80, None));
     assert!(now.with(part(r#"{"opacity": "high"}"#)).is_err());
+    // Solid is the top of the Windows slider
+    let solid = Settings { opacity: 100, ..now };
+    assert!(solid.check().is_ok());
 }

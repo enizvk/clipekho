@@ -13,7 +13,9 @@ fn dirs(name: &str) -> (PathBuf, PathBuf) {
 #[test]
 fn a_history_from_the_old_folder_moves_to_the_new_one() {
     let (old, new) = dirs("move");
-    for f in ["history.db", "history.db-wal"] { fs::write(old.join(f), f).unwrap(); }
+    for f in ["history.db", "history.db-wal"] {
+        fs::write(old.join(f), f).unwrap();
+    }
     adopt(&old, &new).unwrap();
     assert_eq!(fs::read_to_string(new.join("history.db")).unwrap(), "history.db");
     assert!(new.join("history.db-wal").exists() && !old.join("history.db").exists());

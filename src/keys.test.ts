@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { comboOf, holds, problem, show, type Press } from './keys';
 
-const press = (p: Partial<Press>): Press => ({ key: '', code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...p });
+const press = (p: Partial<Press>): Press => ({
+  key: '',
+  code: '',
+  metaKey: false,
+  ctrlKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...p,
+});
 const keys = { open: 'mod+shift+v', reset: 'mod+r' };
 
 describe('shortcuts', () => {

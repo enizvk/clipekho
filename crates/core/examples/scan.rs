@@ -9,13 +9,26 @@ fn main() {
     let path = std::env::temp_dir().join(format!("clipekho-scan-{}.db", std::process::id()));
     let mut h = History::open(&path, &Key::from([1; 32])).unwrap();
     let t = Instant::now();
-    let ready = prepare(Captured { payload: Payload { text: Some(text), ..Default::default() }, ..Default::default() }, 1).unwrap();
+    let ready = prepare(
+        Captured {
+            payload: Payload {
+                text: Some(text),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        1,
+    )
+    .unwrap();
     println!("prepare {:?}", t.elapsed());
     let t = Instant::now();
     let id = h.add_ready(ready, 1).unwrap().unwrap();
     println!("save    {:?}", t.elapsed());
     let t = Instant::now();
-    h.query(&Query { text: "zzz".into(), ..Default::default() });
+    h.query(&Query {
+        text: "zzz".into(),
+        ..Default::default()
+    });
     println!("search  {:?}", t.elapsed());
     let t = Instant::now();
     let _ = h.safe_source(id);
@@ -24,5 +37,7 @@ fn main() {
     h.payload(id).unwrap();
     println!("read    {:?}", t.elapsed());
     drop(h);
-    for end in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{}{end}", path.display())); }
+    for end in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{end}", path.display()));
+    }
 }

@@ -28,20 +28,32 @@ async function main() {
   const start = await api.start();
   root.dataset.os = start.os;
   let theme = start.settings.theme;
-  const paint = () => { root.dataset.theme = theme === 'system' ? (light.matches ? 'light' : 'dark') : theme; };
-  const accent = (c: string | null) => { if (c) root.style.setProperty('--accent', c); };
-  paint(); accent(start.accent);
+  const paint = () => {
+    root.dataset.theme = theme === 'system' ? (light.matches ? 'light' : 'dark') : theme;
+  };
+  const accent = (c: string | null) => {
+    if (c) root.style.setProperty('--accent', c);
+  };
+  paint();
+  accent(start.accent);
   light.addEventListener('change', paint);
-  void listen<Settings>('settings', e => { theme = e.payload.theme; paint(); });
+  void listen<Settings>('settings', e => {
+    theme = e.payload.theme;
+    paint();
+  });
   void listen<{ accent: string | null }>('open', e => accent(e.payload.accent));
   // The web view's own menu offers Reload and similar
-  addEventListener('contextmenu', e => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault(); });
+  addEventListener('contextmenu', e => {
+    if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+  });
 
   const pages: Record<string, () => JSX.Element> = {
     '': () => <Shelf start={start} />,
     settings: () => <SettingsWindow start={start} at={rest[0]} />,
     toast: () => <Toast hex={rest[0] ?? ''} />,
   };
-  createRoot(document.getElementById('root')!).render(<StrictMode>{(pages[page] ?? (() => <Dialog page={page} arg={rest[0] ?? ''} />))()}</StrictMode>);
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>{(pages[page] ?? (() => <Dialog page={page} arg={rest[0] ?? ''} />))()}</StrictMode>,
+  );
 }
 void main();

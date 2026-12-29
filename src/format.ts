@@ -1,13 +1,21 @@
 import type { Row } from './api';
 
-const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const MIN = 60_000,
+  HOUR = 60 * MIN,
+  DAY = 24 * HOUR;
 
 export function ago(at: number, now: number): string {
   const d = now - at;
-  return d < MIN ? 'now' : d < HOUR ? `${Math.floor(d / MIN)}m` : d < DAY ? `${Math.floor(d / HOUR)}h` : `${Math.floor(d / DAY)}d`;
+  return d < MIN
+    ? 'now'
+    : d < HOUR
+      ? `${Math.floor(d / MIN)}m`
+      : d < DAY
+        ? `${Math.floor(d / HOUR)}h`
+        : `${Math.floor(d / DAY)}d`;
 }
 export const left = (until: number, now: number) => `${Math.max(1, Math.ceil((until - now) / MIN))} min left`;
-export const when = (c: Row, now: number) => c.expires ? left(c.expires, now) : ago(c.at, now);
+export const when = (c: Row, now: number) => (c.expires ? left(c.expires, now) : ago(c.at, now));
 
 export function sizeOf(n: number): string {
   const f = (v: number) => String(+v.toFixed(v < 10 ? 1 : 0));
@@ -24,7 +32,13 @@ export function label(c: Row): string {
 
 export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-export const RANGES = { all: 'All history', hour: 'Last hour', today: 'Today', week: 'Last 7 days', custom: 'Date range' };
+export const RANGES = {
+  all: 'All history',
+  hour: 'Last hour',
+  today: 'Today',
+  week: 'Last 7 days',
+  custom: 'Date range',
+};
 export type RangeName = keyof typeof RANGES;
 
 /** Local calendar date, so a range matches what the user sees on the clock */
@@ -44,10 +58,15 @@ export function clearRange(r: RangeName, now: number, from: string, to: string):
 
 /** Which items to render: the visible ones plus a few on each side */
 export function windowOf(scroll: number, view: number, step: number, count: number): [number, number] {
-  const EXTRA = 8, seen = Math.ceil(view / step);
+  const EXTRA = 8,
+    seen = Math.ceil(view / step);
   const first = Math.max(0, Math.min(Math.floor(scroll / step), count - seen) - EXTRA);
-  return [first, Math.min(count, Math.max(0, Math.floor(scroll / step)) + seen + EXTRA)].map(n => Math.max(0, n)) as [number, number];
+  return [first, Math.min(count, Math.max(0, Math.floor(scroll / step)) + seen + EXTRA)].map(n => Math.max(0, n)) as [
+    number,
+    number,
+  ];
 }
 
 /** List rows grow only when two lines of text (one if condensed) no longer fit */
-export const rowHeight = (font: number, dense: boolean) => dense ? Math.max(32, Math.ceil(font * 1.4) + 6) : Math.max(46, Math.ceil((2 * font - 1) * 1.4) + 5);
+export const rowHeight = (font: number, dense: boolean) =>
+  dense ? Math.max(32, Math.ceil(font * 1.4) + 6) : Math.max(46, Math.ceil((2 * font - 1) * 1.4) + 5);

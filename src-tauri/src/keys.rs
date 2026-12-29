@@ -14,7 +14,13 @@ fn parse(combo: &str) -> Option<Shortcut> {
     let mut code = None;
     for p in combo.split('+') {
         match p {
-            "mod" => mods |= if cfg!(target_os = "macos") { Modifiers::SUPER } else { Modifiers::CONTROL },
+            "mod" => {
+                mods |= if cfg!(target_os = "macos") {
+                    Modifiers::SUPER
+                } else {
+                    Modifiers::CONTROL
+                }
+            }
             "ctrl" => mods |= Modifiers::CONTROL,
             "alt" => mods |= Modifiers::ALT,
             "shift" => mods |= Modifiers::SHIFT,
@@ -26,10 +32,25 @@ fn parse(combo: &str) -> Option<Shortcut> {
 
 fn key_code(k: &str) -> Option<Code> {
     let name = match k {
-        "[" => "BracketLeft".into(), "]" => "BracketRight".into(), "," => "Comma".into(), "." => "Period".into(), "/" => "Slash".into(),
-        "\\" => "Backslash".into(), ";" => "Semicolon".into(), "'" => "Quote".into(), "`" => "Backquote".into(), "-" => "Minus".into(), "=" => "Equal".into(),
-        "backspace" => "Backspace".into(), "enter" => "Enter".into(), " " => "Space".into(), "tab" => "Tab".into(),
-        "arrowup" => "ArrowUp".into(), "arrowdown" => "ArrowDown".into(), "arrowleft" => "ArrowLeft".into(), "arrowright" => "ArrowRight".into(),
+        "[" => "BracketLeft".into(),
+        "]" => "BracketRight".into(),
+        "," => "Comma".into(),
+        "." => "Period".into(),
+        "/" => "Slash".into(),
+        "\\" => "Backslash".into(),
+        ";" => "Semicolon".into(),
+        "'" => "Quote".into(),
+        "`" => "Backquote".into(),
+        "-" => "Minus".into(),
+        "=" => "Equal".into(),
+        "backspace" => "Backspace".into(),
+        "enter" => "Enter".into(),
+        " " => "Space".into(),
+        "tab" => "Tab".into(),
+        "arrowup" => "ArrowUp".into(),
+        "arrowdown" => "ArrowDown".into(),
+        "arrowleft" => "ArrowLeft".into(),
+        "arrowright" => "ArrowRight".into(),
         k if k.len() == 1 && k.as_bytes()[0].is_ascii_digit() => format!("Digit{k}"),
         k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphabetic() => format!("Key{}", k.to_uppercase()),
         k if k.starts_with('f') => k.to_uppercase(),
@@ -48,18 +69,30 @@ fn run(app: &AppHandle, action: &str) {
     }
 }
 
-pub fn pause(app: &AppHandle) { let _ = app.global_shortcut().unregister_all(); }
+pub fn pause(app: &AppHandle) {
+    let _ = app.global_shortcut().unregister_all();
+}
 
-pub fn register(app: &AppHandle) -> Result<(), String> { register_all(app, &shared(app).settings().keys) }
+pub fn register(app: &AppHandle) -> Result<(), String> {
+    register_all(app, &shared(app).settings().keys)
+}
 
 /// Replaces all global shortcuts. On failure the caller decides what to put back.
 pub fn register_all(app: &AppHandle, keys: &BTreeMap<String, String>) -> Result<(), String> {
     pause(app);
     for action in GLOBAL {
-        let Some(combo) = keys.get(action).filter(|c| !c.is_empty()) else { continue };
+        let Some(combo) = keys.get(action).filter(|c| !c.is_empty()) else {
+            continue;
+        };
         let taken = || format!("The shortcut for \"{action}\" can't be used. Another app may own it.");
         let shortcut = parse(combo).ok_or_else(taken)?;
-        app.global_shortcut().on_shortcut(shortcut, move |app, _, e| if e.state() == ShortcutState::Pressed { run(app, action) }).map_err(|_| taken())?;
+        app.global_shortcut()
+            .on_shortcut(shortcut, move |app, _, e| {
+                if e.state() == ShortcutState::Pressed {
+                    run(app, action)
+                }
+            })
+            .map_err(|_| taken())?;
     }
     Ok(())
 }
@@ -70,7 +103,19 @@ mod tests {
 
     #[test]
     fn combos_become_shortcuts() {
-        for c in ["mod+shift+v", "alt+f5", "mod+[", "f8", "ctrl+alt+backspace", "mod+arrowup", "mod+0"] { assert!(parse(c).is_some(), "{c}"); }
-        for c in ["", "mod", "mod+é", "mod+fancy"] { assert!(parse(c).is_none(), "{c}"); }
+        for c in [
+            "mod+shift+v",
+            "alt+f5",
+            "mod+[",
+            "f8",
+            "ctrl+alt+backspace",
+            "mod+arrowup",
+            "mod+0",
+        ] {
+            assert!(parse(c).is_some(), "{c}");
+        }
+        for c in ["", "mod", "mod+é", "mod+fancy"] {
+            assert!(parse(c).is_none(), "{c}");
+        }
     }
 }

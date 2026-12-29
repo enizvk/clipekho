@@ -8,17 +8,35 @@ const HOUR: i64 = 60 * MIN;
 const DAY: i64 = 24 * HOUR;
 const NOW: i64 = 1_800_000_000_000;
 
-struct Box1 { dir: TempDir, h: History }
+struct Box1 {
+    dir: TempDir,
+    h: History,
+}
 fn new() -> Box1 {
     let dir = TempDir::new().unwrap();
     let h = History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap();
     Box1 { dir, h }
 }
 fn cap(s: &str) -> Captured {
-    Captured { payload: Payload { text: Some(s.into()), ..Default::default() }, app: Some("Notes".into()), app_id: Some("com.notes".into()), source: None, formats: vec![] }
+    Captured {
+        payload: Payload {
+            text: Some(s.into()),
+            ..Default::default()
+        },
+        app: Some("Notes".into()),
+        app_id: Some("com.notes".into()),
+        source: None,
+        formats: vec![],
+    }
 }
 fn texts(h: &History, q: &str) -> Vec<String> {
-    h.query(&Query { text: q.into(), ..Default::default() }).into_iter().map(|c| c.text.clone()).collect()
+    h.query(&Query {
+        text: q.into(),
+        ..Default::default()
+    })
+    .into_iter()
+    .map(|c| c.text.clone())
+    .collect()
 }
 fn reopen(b: Box1) -> Box1 {
     let Box1 { dir, h } = b;
@@ -61,7 +79,9 @@ fn nothing_readable_reaches_the_disk() {
     for f in std::fs::read_dir(b.dir.path()).unwrap() {
         let bytes = std::fs::read(f.unwrap().path()).unwrap();
         let s = String::from_utf8_lossy(&bytes);
-        for w in ["needle", "UniqueAppName", "SecretListName"] { assert!(!s.contains(w), "{w} is on disk"); }
+        for w in ["needle", "UniqueAppName", "SecretListName"] {
+            assert!(!s.contains(w), "{w} is on disk");
+        }
     }
 }
 
@@ -71,7 +91,10 @@ fn a_wrong_key_is_an_error_and_keeps_the_data() {
     b.h.add(cap("one"), NOW).unwrap();
     let path = b.dir.path().join("t.db");
     drop(b.h);
-    assert!(matches!(History::open(&path, &Key::from([8; 32])), Err(Error::WrongKey)));
+    assert!(matches!(
+        History::open(&path, &Key::from([8; 32])),
+        Err(Error::WrongKey)
+    ));
     let h = History::open(&path, &Key::from([7; 32])).unwrap();
     assert_eq!(texts(&h, ""), ["one"]);
 }
@@ -84,7 +107,11 @@ fn a_record_moved_to_another_id_does_not_open() {
     let path = b.dir.path().join("t.db");
     drop(b.h);
     let db = rusqlite::Connection::open(&path).unwrap();
-    db.execute("UPDATE clips SET meta = (SELECT meta FROM clips WHERE id = 1) WHERE id = 2", []).unwrap();
+    db.execute(
+        "UPDATE clips SET meta = (SELECT meta FROM clips WHERE id = 1) WHERE id = 2",
+        [],
+    )
+    .unwrap();
     drop(db);
     let h = History::open(&path, &Key::from([7; 32])).unwrap();
     assert_eq!(texts(&h, ""), ["one"], "the swapped record is dropped");
@@ -105,7 +132,10 @@ fn a_secret_is_found_by_type_but_never_by_value() {
     let mut b = new();
     let id = b.h.add(cap("AKIAIOSFODNN7EXAMPLE"), NOW).unwrap().unwrap();
     assert_eq!(texts(&b.h, "akia").len(), 0);
-    let hit = b.h.query(&Query { text: "aws".into(), ..Default::default() });
+    let hit = b.h.query(&Query {
+        text: "aws".into(),
+        ..Default::default()
+    });
     assert_eq!(hit[0].secret.as_deref(), Some("AWS access key"));
     assert!(!hit[0].text.contains("AKIA"), "the value never leaves with the list");
     assert_eq!(b.h.payload(id).unwrap().text.as_deref(), Some("AKIAIOSFODNN7EXAMPLE"));
@@ -125,7 +155,14 @@ fn secrets_expire_even_when_pinned_and_pasting_does_not_extend_them() {
 #[test]
 fn secrets_can_be_kept_out_completely() {
     let mut b = new();
-    b.h.set_settings(Settings { secrets: Secrets::Never, ..Default::default() }, NOW).unwrap();
+    b.h.set_settings(
+        Settings {
+            secrets: Secrets::Never,
+            ..Default::default()
+        },
+        NOW,
+    )
+    .unwrap();
     assert_eq!(b.h.add(cap("AKIAIOSFODNN7EXAMPLE"), NOW).unwrap(), None);
 }
 
@@ -156,10 +193,19 @@ fn old_clips_expire_but_pinned_and_listed_ones_stay() {
 #[test]
 fn the_oldest_clips_go_first_when_over_the_limit() {
     let mut b = new();
-    b.h.set_settings(Settings { max: 2, ..Default::default() }, NOW).unwrap();
+    b.h.set_settings(
+        Settings {
+            max: 2,
+            ..Default::default()
+        },
+        NOW,
+    )
+    .unwrap();
     let first = b.h.add(cap("1"), NOW).unwrap().unwrap();
     b.h.toggle_pin(first).unwrap();
-    for i in 2..=4 { b.h.add(cap(&i.to_string()), NOW + i).unwrap(); }
+    for i in 2..=4 {
+        b.h.add(cap(&i.to_string()), NOW + i).unwrap();
+    }
     assert_eq!(texts(&b.h, "").len(), 3, "two clips plus the pinned one");
     assert!(!texts(&b.h, "").contains(&"2".to_string()));
 }
@@ -167,11 +213,38 @@ fn the_oldest_clips_go_first_when_over_the_limit() {
 #[test]
 fn a_new_limit_reports_what_it_would_delete() {
     let mut b = new();
-    for i in 0..5 { b.h.add(cap(&i.to_string()), NOW - i * DAY).unwrap(); }
-    let s = Settings { keep: Some(Period { n: 36, unit: Unit::Hours }), ..Default::default() };
+    for i in 0..5 {
+        b.h.add(cap(&i.to_string()), NOW - i * DAY).unwrap();
+    }
+    let s = Settings {
+        keep: Some(Period {
+            n: 36,
+            unit: Unit::Hours,
+        }),
+        ..Default::default()
+    };
     assert_eq!(b.h.would_trim(&s, NOW), 3);
-    assert_eq!(b.h.would_trim(&Settings { max: 1, ..Default::default() }, NOW), 4);
-    assert_eq!(b.h.would_trim(&Settings { keep: None, max: 100_000, ..Default::default() }, NOW), 0);
+    assert_eq!(
+        b.h.would_trim(
+            &Settings {
+                max: 1,
+                ..Default::default()
+            },
+            NOW
+        ),
+        4
+    );
+    assert_eq!(
+        b.h.would_trim(
+            &Settings {
+                keep: None,
+                max: 100_000,
+                ..Default::default()
+            },
+            NOW
+        ),
+        0
+    );
     assert_eq!(texts(&b.h, "").len(), 5, "asking deletes nothing");
     b.h.set_settings(s, NOW).unwrap();
     assert_eq!(texts(&b.h, "").len(), 2);
@@ -181,19 +254,43 @@ fn a_new_limit_reports_what_it_would_delete() {
 fn settings_out_of_range_are_refused() {
     let mut b = new();
     for s in [
-        Settings { max: 0, ..Default::default() },
-        Settings { max: 100_001, ..Default::default() },
-        Settings { keep: Some(Period { n: 0, unit: Unit::Days }), ..Default::default() },
-        Settings { keep: Some(Period { n: 1000, unit: Unit::Days }), ..Default::default() },
-        Settings { interval: 10, ..Default::default() },
-    ] { assert!(b.h.set_settings(s, NOW).is_err()); }
+        Settings {
+            max: 0,
+            ..Default::default()
+        },
+        Settings {
+            max: 100_001,
+            ..Default::default()
+        },
+        Settings {
+            keep: Some(Period { n: 0, unit: Unit::Days }),
+            ..Default::default()
+        },
+        Settings {
+            keep: Some(Period {
+                n: 1000,
+                unit: Unit::Days,
+            }),
+            ..Default::default()
+        },
+        Settings {
+            interval: 10,
+            ..Default::default()
+        },
+    ] {
+        assert!(b.h.set_settings(s, NOW).is_err());
+    }
     assert_eq!(b.h.settings(), &Settings::default());
 }
 
 #[test]
 fn settings_survive_a_restart() {
     let mut b = new();
-    let s = Settings { max: 250, dense: false, ..Default::default() };
+    let s = Settings {
+        max: 250,
+        dense: false,
+        ..Default::default()
+    };
     b.h.set_settings(s.clone(), NOW).unwrap();
     assert_eq!(reopen(b).h.settings(), &s);
 }
@@ -215,6 +312,25 @@ fn a_deleted_clip_can_come_back_for_a_moment() {
 }
 
 #[test]
+fn a_deleted_clip_leaves_nothing_in_the_write_ahead_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("t.db");
+    let mut h = clipekho_core::history::History::open(&db, &clipekho_core::Key::from([7; 32])).unwrap();
+    let clip = clipekho_core::history::Captured {
+        payload: clipekho_core::Payload {
+            text: Some("AKIAIOSFODNN7EXAMPLE".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    h.add(clip, NOW).unwrap();
+    let log = || std::fs::metadata(dir.path().join("t.db-wal")).map_or(0, |m| m.len());
+    assert!(log() > 0);
+    assert_eq!(h.expire(NOW + 10 * MIN).unwrap(), 1);
+    assert_eq!(log(), 0);
+}
+
+#[test]
 fn an_expired_secret_can_not_be_restored() {
     let mut b = new();
     let id = b.h.add(cap("AKIAIOSFODNN7EXAMPLE"), NOW).unwrap().unwrap();
@@ -225,10 +341,20 @@ fn an_expired_secret_can_not_be_restored() {
 #[test]
 fn clearing_a_range_keeps_the_rest() {
     let mut b = new();
-    for (t, d) in [("a", 0), ("b", 1), ("c", 2), ("kept", 1)] { b.h.add(cap(t), NOW - d * DAY).unwrap(); }
-    let kept = b.h.query(&Query { text: "kept".into(), ..Default::default() })[0].id;
+    for (t, d) in [("a", 0), ("b", 1), ("c", 2), ("kept", 1)] {
+        b.h.add(cap(t), NOW - d * DAY).unwrap();
+    }
+    let kept = b.h.query(&Query {
+        text: "kept".into(),
+        ..Default::default()
+    })[0]
+        .id;
     b.h.toggle_pin(kept).unwrap();
-    let mut c = Clear { from: NOW - DAY, to: NOW, kept: false };
+    let mut c = Clear {
+        from: NOW - DAY,
+        to: NOW,
+        kept: false,
+    };
     assert_eq!(b.h.would_clear(&c), 1, "from is included, to is not");
     c.kept = true;
     assert_eq!(b.h.would_clear(&c), 2);
@@ -244,7 +370,12 @@ fn clearing_also_drops_the_pending_undo() {
     let mut b = new();
     let id = b.h.add(cap("one"), NOW).unwrap().unwrap();
     b.h.remove(id, NOW).unwrap();
-    b.h.clear(&Clear { from: 0, to: i64::MAX, kept: true }).unwrap();
+    b.h.clear(&Clear {
+        from: 0,
+        to: i64::MAX,
+        kept: true,
+    })
+    .unwrap();
     assert!(!b.h.restore(NOW).unwrap());
 }
 
@@ -256,7 +387,10 @@ fn lists_filter_clips_and_deleting_a_list_keeps_them() {
     b.h.add(cap("two"), NOW).unwrap();
     b.h.set_list(id, Some(list)).unwrap();
     let mut b = reopen(b);
-    let q = Query { list: Some(list), ..Default::default() };
+    let q = Query {
+        list: Some(list),
+        ..Default::default()
+    };
     assert_eq!(b.h.query(&q).len(), 1);
     b.h.remove_list(list).unwrap();
     assert_eq!(b.h.lists().len(), 0);
@@ -269,7 +403,10 @@ fn kinds_filter_clips() {
     let mut b = new();
     b.h.add(cap("https://tauri.app"), NOW).unwrap();
     b.h.add(cap("hello"), NOW).unwrap();
-    let q = Query { kind: Some(Kind::Link), ..Default::default() };
+    let q = Query {
+        kind: Some(Kind::Link),
+        ..Default::default()
+    };
     assert_eq!(b.h.query(&q).len(), 1);
 }
 
@@ -277,22 +414,38 @@ fn kinds_filter_clips() {
 fn images_get_a_size_and_a_small_preview() {
     let mut png = Vec::new();
     let img = image::RgbaImage::from_pixel(1200, 600, image::Rgba([200, 10, 10, 255]));
-    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Bmp).unwrap();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Bmp)
+        .unwrap();
     let mut b = new();
-    let c = Captured { payload: Payload { image: Some(png), ..Default::default() }, ..Default::default() };
+    let c = Captured {
+        payload: Payload {
+            image: Some(png),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let id = b.h.add(c, NOW).unwrap().unwrap();
     let b = reopen(b);
     let m = b.h.query(&Query::default())[0].clone();
     assert_eq!((m.kind, m.width, m.height), (Kind::Image, 1200, 600));
     let t = image::load_from_memory(&b.h.thumb(id).unwrap().unwrap()).unwrap();
     assert!(t.width() <= 640 && t.height() <= 640);
-    assert!(b.h.payload(id).unwrap().image.unwrap().starts_with(b"\x89PNG"), "stored as PNG");
+    assert!(
+        b.h.payload(id).unwrap().image.unwrap().starts_with(b"\x89PNG"),
+        "stored as PNG"
+    );
 }
 
 #[test]
 fn a_broken_image_is_ignored() {
     let mut b = new();
-    let c = Captured { payload: Payload { image: Some(vec![1, 2, 3]), ..Default::default() }, ..Default::default() };
+    let c = Captured {
+        payload: Payload {
+            image: Some(vec![1, 2, 3]),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     assert_eq!(b.h.add(c, NOW).unwrap(), None);
 }
 
@@ -312,7 +465,10 @@ fn a_title_is_searchable_and_survives_copying_again() {
     b.h.set_title(id, "  Order number ").unwrap();
     b.h.add(cap("48213"), NOW + 1).unwrap();
     let mut b = reopen(b);
-    let hit = b.h.query(&Query { text: "order".into(), ..Default::default() });
+    let hit = b.h.query(&Query {
+        text: "order".into(),
+        ..Default::default()
+    });
     assert_eq!(hit[0].title.as_deref(), Some("Order number"));
     b.h.set_title(id, " ").unwrap();
     assert_eq!(b.h.query(&Query::default())[0].title, None);
@@ -346,7 +502,13 @@ fn blank_edits_and_edits_of_other_kinds_are_refused() {
     let mut b = new();
     let id = b.h.add(cap("hello"), NOW).unwrap().unwrap();
     assert!(b.h.edit_text(id, "  ").is_err());
-    let f = Captured { payload: Payload { files: vec!["/a.txt".into()], ..Default::default() }, ..Default::default() };
+    let f = Captured {
+        payload: Payload {
+            files: vec!["/a.txt".into()],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let f = b.h.add(f, NOW).unwrap().unwrap();
     assert!(b.h.edit_text(f, "x").is_err());
 }
@@ -355,9 +517,30 @@ fn blank_edits_and_edits_of_other_kinds_are_refused() {
 fn the_image_filter_also_finds_image_files() {
     let mut b = new();
     for f in ["/a/Beach.JPG", "/a/notes.md"] {
-        b.h.add(Captured { payload: Payload { files: vec![f.into()], ..Default::default() }, app: None, app_id: None, source: None, formats: vec![] }, NOW).unwrap();
+        b.h.add(
+            Captured {
+                payload: Payload {
+                    files: vec![f.into()],
+                    ..Default::default()
+                },
+                app: None,
+                app_id: None,
+                source: None,
+                formats: vec![],
+            },
+            NOW,
+        )
+        .unwrap();
     }
-    let names = |k| b.h.query(&Query { kind: Some(k), ..Default::default() }).iter().map(|m| m.files[0].clone()).collect::<Vec<_>>();
+    let names = |k| {
+        b.h.query(&Query {
+            kind: Some(k),
+            ..Default::default()
+        })
+        .iter()
+        .map(|m| m.files[0].clone())
+        .collect::<Vec<_>>()
+    };
     assert_eq!(names(Kind::Image), ["/a/Beach.JPG"]);
     assert_eq!(names(Kind::File).len(), 2);
 }
@@ -379,7 +562,14 @@ fn an_old_unlimited_history_becomes_the_largest_limit() {
 fn everything_copied_in_1password_is_masked() {
     for app in ["com.1password.1password", "com.agilebits.onepassword7", "1Password.exe"] {
         let mut b = new();
-        b.h.add(Captured { app_id: Some(app.into()), ..cap("correct horse") }, NOW).unwrap();
+        b.h.add(
+            Captured {
+                app_id: Some(app.into()),
+                ..cap("correct horse")
+            },
+            NOW,
+        )
+        .unwrap();
         let m = b.h.query(&Query::default())[0].clone();
         assert_eq!((m.secret.as_deref(), m.text.as_str()), (Some("1Password"), ""), "{app}");
         assert_eq!(b.h.payload(m.id).unwrap().text.as_deref(), Some("correct horse"));
@@ -389,9 +579,23 @@ fn everything_copied_in_1password_is_masked() {
 #[test]
 fn copies_from_the_1password_extension_are_masked_but_web_pages_are_not() {
     let mut b = new();
-    let from = |source: &str, text: &str| Captured { source: Some(source.into()), ..cap(text) };
-    b.h.add(from("chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/popup/index.html", "hunter2"), NOW).unwrap();
-    b.h.add(from("https://example.com/aeblfdkhhhdcdjpifhhbdiojplfjncoa", "hello"), NOW + 1).unwrap();
+    let from = |source: &str, text: &str| Captured {
+        source: Some(source.into()),
+        ..cap(text)
+    };
+    b.h.add(
+        from(
+            "chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/popup/index.html",
+            "hunter2",
+        ),
+        NOW,
+    )
+    .unwrap();
+    b.h.add(
+        from("https://example.com/aeblfdkhhhdcdjpifhhbdiojplfjncoa", "hello"),
+        NOW + 1,
+    )
+    .unwrap();
     let secrets: Vec<_> = b.h.query(&Query::default()).iter().map(|m| m.secret.clone()).collect();
     assert_eq!(secrets, [None, Some("1Password".to_string())]);
 }
@@ -399,23 +603,57 @@ fn copies_from_the_1password_extension_are_masked_but_web_pages_are_not() {
 #[test]
 fn a_clip_tagged_by_1password_is_masked_whatever_app_is_in_front() {
     let mut b = new();
-    b.h.add(Captured { formats: vec!["com.agilebits.onepassword".into()], ..cap("hunter2") }, NOW).unwrap();
+    b.h.add(
+        Captured {
+            formats: vec!["com.agilebits.onepassword".into()],
+            ..cap("hunter2")
+        },
+        NOW,
+    )
+    .unwrap();
     assert_eq!(b.h.query(&Query::default())[0].secret.as_deref(), Some("1Password"));
 }
 
 #[test]
 fn secrets_are_deleted_after_the_chosen_time() {
     use Secrets::*;
-    for (secrets, minutes) in [(One, 1), (Two, 2), (Three, 3), (Five, 5), (Minutes, 10), (Hour, 60), (Custom, 25)] {
-        let s = Settings { secrets, secrets_minutes: 25, ..Default::default() };
+    for (secrets, minutes) in [
+        (One, 1),
+        (Two, 2),
+        (Three, 3),
+        (Five, 5),
+        (Minutes, 10),
+        (Hour, 60),
+        (Custom, 25),
+    ] {
+        let s = Settings {
+            secrets,
+            secrets_minutes: 25,
+            ..Default::default()
+        };
         assert_eq!(s.secret_lifetime(), Some(minutes * MIN), "{secrets:?}");
     }
-    assert_eq!(Settings { secrets: Never, ..Default::default() }.secret_lifetime(), None);
+    assert_eq!(
+        Settings {
+            secrets: Never,
+            ..Default::default()
+        }
+        .secret_lifetime(),
+        None
+    );
 }
 
 #[test]
 fn a_custom_secret_time_is_from_one_minute_to_a_day() {
-    let with = |secrets_minutes| Settings { secrets: Secrets::Custom, secrets_minutes, ..Default::default() }.check().is_ok();
+    let with = |secrets_minutes| {
+        Settings {
+            secrets: Secrets::Custom,
+            secrets_minutes,
+            ..Default::default()
+        }
+        .check()
+        .is_ok()
+    };
     assert!(with(1) && with(1440));
     assert!(!with(0) && !with(1441));
 }

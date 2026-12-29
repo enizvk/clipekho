@@ -71,7 +71,7 @@ What it can't do: it does not protect against malware running as your user, and 
 - Keep it on top, or let it close when you click elsewhere
 - Recordable shortcuts, a menu bar or taskbar icon, and start at login
 - Export and import settings, without your clips
-- Signed updates from GitHub releases, automatic unless you turn that off
+- Signed updates from GitHub releases, automatic on macOS unless you turn that off. Windows tells you first.
 
 ## Install
 
@@ -105,6 +105,7 @@ The app lands in `target/release/bundle`.
 
 ```bash
 yarn tauri dev
+yarn format
 yarn test
 cargo test --workspace
 ```

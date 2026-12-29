@@ -42,7 +42,7 @@ fn a_hidden_clip_never_comes_out_unchanged() {
     let mut h = History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap();
     let mut add = |text: &str, app: Option<&str>, at| {
         let id = h.add(Captured { payload: Payload { text: Some(text.into()), ..Default::default() }, app_id: app.map(Into::into), ..Default::default() }, at).unwrap().unwrap();
-        h.safe_text(id).unwrap()
+        h.safe_source(id).unwrap().redact()
     };
     assert_eq!(add("correct horse battery", Some("com.1password.1password"), 1), ("[PASSWORD]".into(), 1));
     assert_eq!(add("key AKIAIOSFODNN7EXAMPLE", None, 2), ("key [API KEY]".into(), 1));

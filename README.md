@@ -27,7 +27,7 @@ macOS and Windows · no account, no tracking · free and open source
 - **One network use:** checking GitHub for updates and downloading them. You can set it to run only when you ask.
 - **Open source,** so you can check all of this yourself.
 
-What it can't do: it does not protect against malware running as your user, and nobody has audited it. Only known secret formats are detected. See [SECURITY.md](SECURITY.md) to report a problem.
+What it can't do: it does not protect against malware running as your user, and nobody has audited it. Only known secret formats are detected. In very long text, only the first 1 MB is searched. See [SECURITY.md](SECURITY.md) to report a problem.
 
 ## Features
 

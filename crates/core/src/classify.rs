@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::head;
 use crate::Kind;
 
 pub struct Class {
@@ -36,7 +37,7 @@ static SECRETS: LazyLock<Vec<(&str, &str, Regex)>> = LazyLock::new(|| {
 });
 
 pub fn classify(text: &str) -> Class {
-    let t = text.trim();
+    let t = head(text).trim();
     let kind = if LINK.is_match(t) { Kind::Link } else if is_color(t) { Kind::Color } else { Kind::Text };
     Class { kind, code: kind == Kind::Text && CODE.is_match(t), secret: secrets(t).next().map(|(_, name)| name) }
 }

@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::head;
 use crate::classify::secrets;
 use crate::settings::Action;
 
@@ -36,6 +37,7 @@ static COMPILED: LazyLock<Vec<Regex>> = LazyLock::new(|| FORMATS.iter().map(|f| 
 
 /// The strictest choice among the formats found in the text
 pub fn find(text: &str, chosen: &BTreeMap<String, Action>) -> Option<(Action, &'static str)> {
+    let text = head(text);
     let choice = |id: &str, default| chosen.get(id).copied().unwrap_or(default);
     let built_in = secrets(text.trim()).map(|(id, name)| (choice(id, Action::Mask), name));
     let extra = FORMATS.iter().zip(COMPILED.iter())

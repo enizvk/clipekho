@@ -31,7 +31,8 @@ pub fn copy_image_text(app: &AppHandle, id: i64) -> Result<(), String> {
 pub fn copy(app: &AppHandle, id: i64, form: Form) -> Result<(), String> {
     let s = shared(app);
     if form == Form::Safe {
-        let (text, _) = s.history().safe_text(id).map_err(|e| e.to_string())?;
+        let source = s.history().safe_source(id).map_err(|e| e.to_string())?;
+        let (text, _) = source.redact();
         return put(app, id, &Content { text: Some(text), ..Default::default() });
     }
     let (p, private) = {

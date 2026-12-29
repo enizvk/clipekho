@@ -126,5 +126,3 @@ If Clipekho is useful to you, you can [sponsor its development](https://github.c
 ## License
 
 [GPL-3.0](LICENSE). You can use, change and share it. If you distribute a changed version, publish its source under the same license.
-
-Copyright (c) 2026 Eniz Karadzha.

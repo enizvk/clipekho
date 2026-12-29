@@ -76,7 +76,7 @@ fn a_chosen_format_is_masked_or_not_saved() {
     choose(&mut h, Action::Mask);
     h.add(cap(), 2).unwrap().unwrap();
     let m = h.query(&Query::default())[0].clone();
-    assert_eq!((m.secret.as_deref(), m.text.as_str()), (Some("Authorization header"), ""));
+    assert_eq!((m.secret.as_deref(), m.text.as_str()), (Some("Authorization header"), "Authorization: Bearer ••••••••"));
 }
 
 const HEADER: &str = "Authorization: Bearer abc123def456";
@@ -97,7 +97,7 @@ fn shown(h: &History) -> Vec<(String, Option<String>)> { h.query(&Query::default
 fn a_changed_format_applies_to_clips_already_saved() {
     let (dir, mut h) = saved(NOW);
     h.set_settings(with(Action::Mask), NOW + 10).unwrap();
-    assert_eq!(shown(&h), [("ordinary words".into(), None), (String::new(), Some("Authorization header".into()))]);
+    assert_eq!(shown(&h), [("ordinary words".into(), None), ("Authorization: Bearer ••••••••".into(), Some("Authorization header".into()))]);
     drop(h);
     let mut h = History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap();
     assert_eq!(shown(&h)[1].1.as_deref(), Some("Authorization header"), "kept after a restart");
@@ -152,7 +152,7 @@ fn copy(h: &mut History, text: &str, at: i64) -> Option<i64> {
 fn keys_and_cards_are_masked_until_you_choose_otherwise() {
     let (_dir, mut h) = saved(NOW);
     copy(&mut h, AWS, NOW + 5);
-    assert_eq!(shown(&h)[0], (String::new(), Some("AWS access key".into())));
+    assert_eq!(shown(&h)[0], ("AWS_ACCESS_KEY_ID=••••••••".into(), Some("AWS access key".into())));
     h.set_settings(choosing("api_key", Action::Off), NOW + 10).unwrap();
     assert_eq!(shown(&h)[0], (AWS.into(), None));
     assert_eq!(h.would_trim(&choosing("api_key", Action::Skip), NOW + 20), 1);
@@ -174,4 +174,14 @@ fn a_1password_clip_stays_masked_whatever_you_turn_off() {
     h.add(Captured { payload: Payload { text: Some(AWS.into()), ..Default::default() }, app_id: Some("com.1password.1password".into()), ..Default::default() }, NOW + 5).unwrap();
     h.set_settings(choosing("api_key", Action::Off), NOW + 10).unwrap();
     assert_eq!(shown(&h)[0], (String::new(), Some("1Password".into())));
+}
+
+#[test]
+fn every_example_shows_its_surroundings_but_never_its_secret() {
+    for (id, all) in examples() {
+        for e in &all {
+            let shown = clipekho_core::redact::masked(&whole(e));
+            for part in e.1.iter().filter(|p| p.chars().count() > 3) { assert!(!shown.contains(part.as_str()), "{id}: {shown}"); }
+        }
+    }
 }

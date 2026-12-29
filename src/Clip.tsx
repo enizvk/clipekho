@@ -8,38 +8,45 @@ type Icons = Pick<Settings, 'appIcons' | 'fileIcons'>;
 
 const MASK = '••••••••••••';
 
+/** What a hidden clip shows: all dots, or its text with dots only for the secret */
+const Veiled = ({ text }: { text: string }) => text ? <>{text.split(/(•{4,})/).map((t, i) => i % 2 ? <span key={i} className="veil">{t}</span> : t)}</> : <span className="masked">{MASK}</span>;
+
+/** A revealed value hides again when the panel loses focus */
 function useReveal(id: number) {
   const [value, setValue] = useState<string | null>(null);
-  const toggle = () => { if (value) setValue(null); else void api.fullText(id).then(setValue); };
-  return { value, toggle, hide: () => setValue(null) };
-}
-
-/** Dots with an eye button, for the list and cards. A revealed value hides again when the panel loses focus. */
-function useMasked(id: number) {
-  const { value, toggle, hide } = useReveal(id);
   useEffect(() => {
-    if (!value) return;
+    if (value === null) return;
+    const hide = () => setValue(null);
     window.addEventListener('blur', hide);
     return () => window.removeEventListener('blur', hide);
   }, [value]);
+  const toggle = () => { if (value) setValue(null); else void api.fullText(id).then(setValue); };
+  return { value, toggle };
+}
+
+/** Dots with an eye button, for the list and cards */
+function useMasked(c: Row) {
+  const { value, toggle } = useReveal(c.id);
   const name = value ? 'Hide' : 'Reveal';
   return {
-    text: <span className="masked">{value ?? MASK}</span>,
+    text: value === null ? <Veiled text={c.text} /> : c.text ? value : <span className="masked">{value}</span>,
     eye: <button className={`peek ${value ? 'on' : ''}`} tabIndex={-1} aria-label={name} title={name}
       onMouseDown={e => e.preventDefault()} onDoubleClick={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggle(); }}><Ico n={value ? 'eye-off' : 'eye'} /></button>,
   };
 }
 
 function SecretCard({ c }: { c: Row }) {
-  const { text, eye } = useMasked(c.id);
+  const { text, eye } = useMasked(c);
   return <div className="body secret"><b>{c.secret}</b><div className="dots">{text}</div>{eye}</div>;
 }
 
 function Secret({ c }: { c: Row }) {
   const { value, toggle } = useReveal(c.id);
+  const [text, setText] = useState(c.text);
+  useEffect(() => { if (c.text) void api.maskedText(c.id).then(setText).catch(() => {}); }, [c.id, c.text]);
   return <div className="body secret">
     <b>{c.secret}</b>
-    <div className="dots">{value ?? MASK}</div>
+    <div className="dots">{value ?? <Veiled text={text} />}</div>
     <button className="reveal" tabIndex={-1} onClick={e => { e.stopPropagation(); toggle(); }}>{value ? 'Hide' : 'Reveal'}</button>
   </div>;
 }
@@ -156,13 +163,13 @@ export function Foot({ c, os, n, list, now, full, icons }: { c: Row; os: Os; n?:
 }
 
 function SecretWhat({ c }: { c: Row }) {
-  const { text, eye } = useMasked(c.id);
+  const { text, eye } = useMasked(c);
   return <><div className="what secret"><div>{text}</div><small>{[c.title, c.secret, c.app].filter(Boolean).join(' · ')}</small></div>{eye}</>;
 }
 
 export function Item({ c, os, n, list, now, icons, find }: { find: string; c: Row; os: Os; n?: number; list?: List; now: number; icons: Icons }) {
   return <>
-    <span className={`thumb ${c.secret ? 'locked' : ''}`} style={c.kind === 'color' && !c.secret ? vars({ '--fill': c.text.trim() }) : undefined}>
+    <span className={`thumb ${c.secret ? 'locked' : c.kind === 'link' ? 'link' : ''}`} style={c.kind === 'color' && !c.secret ? vars({ '--fill': c.text.trim() }) : undefined}>
       {c.kind === 'file' && icons.fileIcons ? <FileThumb c={c} os={os} /> : c.kind === 'image' && icons.fileIcons ? <img alt="" src={picture(os, 'thumb', c.id)} draggable={false} /> : (c.secret || c.kind !== 'color') && <Ico n={c.secret ? 'lock' : c.kind} />}
     </span>
     {c.secret ? <SecretWhat key={c.id} c={c} /> : <div className={`what ${c.hit ? 'inside' : ''}`}><div><Found text={label(c)} find={find} /></div><small>{c.hit ? <>{c.hit[0]}<mark className="found">{c.hit[1]}</mark>{c.hit[2]}</> : c.app}</small></div>}

@@ -166,6 +166,25 @@ describe('font size', () => {
   });
 });
 
+describe('frosted glass', () => {
+  it('uses the chosen font, and falls back to the system one', async () => {
+    const font = () => document.querySelector<HTMLElement>('.shelf')!.style.getPropertyValue('--font');
+    const set = async (p: object) => act(async () => { await api.setSettings({ ...(await api.start()).settings, ...p }); });
+    expect(font()).toBe('');
+    await set({ font: 'Avenir Next' });
+    expect(font()).toBe('"Avenir Next", system-ui, sans-serif');
+  });
+  it('uses the chosen opacity, and is solid when off', async () => {
+    const opacity = () => document.querySelector<HTMLElement>('.shelf')!.style.getPropertyValue('--opacity');
+    const set = async (p: object) => act(async () => { await api.setSettings({ ...(await api.start()).settings, ...p }); });
+    expect(opacity()).toBe('50%');
+    await set({ opacity: 80 });
+    expect(opacity()).toBe('80%');
+    await set({ frosted: false });
+    expect(opacity()).toBe('100%');
+  });
+});
+
 describe('motion', () => {
   const moved: string[] = [];
   beforeEach(() => {
@@ -213,6 +232,45 @@ describe('hidden clips', () => {
     await settle();
     act(() => { window.dispatchEvent(new Event('blur')); });
     expect(shown()).toBe('••••••••••••');
+  });
+});
+
+describe('links', () => {
+  it('have their own icon color, and plain text does not', () => {
+    const thumb = (t: string) => [...document.querySelectorAll('.item')].find(e => e.textContent!.includes(t))!.querySelector('.thumb')!;
+    expect(thumb('v2.tauri.app').classList.contains('link')).toBe(true);
+    expect(thumb('Ship it on Thursday').classList.contains('link')).toBe(false);
+  });
+});
+
+describe('hidden values', () => {
+  const item = () => [...document.querySelectorAll('.item')].find(e => e.textContent!.includes('Authorization header'))!;
+  it('dot only the value, and show it in place', async () => {
+    expect(item().querySelector('.what div')!.textContent).toBe('Authorization: Bearer ••••••••');
+    expect([...item().querySelectorAll('.veil')].map(e => e.textContent)).toEqual(['••••••••']);
+    act(() => item().querySelector<HTMLButtonElement>('button[aria-label="Reveal"]')!.click());
+    await settle();
+    expect(item().querySelector('.what div')!.textContent).toBe('Authorization: Bearer abc123def456');
+    expect(item().querySelector('.veil')).toBeNull();
+  });
+  it('show and hide with a shortcut, in the preview when it is open', async () => {
+    const set = async (p: object) => act(async () => { await api.setSettings({ ...(await api.start()).settings, ...p }); });
+    const press = async () => { act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', metaKey: true, cancelable: true })); }); await settle(); };
+    const pane = () => document.querySelector('.preview .dots')?.textContent;
+    await set({ keys: { peek: 'mod+e' } });
+    await press();
+    expect(document.body.textContent).not.toContain('abc123def456');
+    act(() => item().dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await press();
+    expect(item().querySelector('.what div')!.textContent).toBe('Authorization: Bearer abc123def456');
+    await press();
+    expect(item().querySelector('.veil')).not.toBeNull();
+    await set({ keys: { peek: 'mod+e' }, preview: true });
+    await settle();
+    await press();
+    expect(pane()).toBe('Authorization: Bearer abc123def456');
+    act(() => { window.dispatchEvent(new Event('blur')); });
+    expect(pane()).toBe('Authorization: Bearer ••••••••');
   });
 });
 

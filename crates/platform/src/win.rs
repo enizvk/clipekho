@@ -9,6 +9,7 @@ use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
+use windows::Win32::Graphics::Gdi::{DEFAULT_CHARSET, EnumFontFamiliesExW, GetDC, LOGFONTW, ReleaseDC, TEXTMETRICW};
 use windows::Win32::Security::Credentials::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
@@ -183,6 +184,30 @@ fn describe(w: HWND) -> Option<App> {
 
 pub fn front_app() -> Option<App> { describe(unsafe { GetForegroundWindow() }) }
 
+/// 10 for Windows 10 and 11, and the build number that tells them apart
+pub fn version() -> (u64, u64) { let v = windows_version::OsVersion::current(); (v.major.into(), v.build.into()) }
+
+/// Installed font families. The ones with an @ are for vertical text.
+pub fn fonts() -> Vec<String> {
+    unsafe extern "system" fn each(font: *const LOGFONTW, _: *const TEXTMETRICW, _: u32, out: LPARAM) -> i32 {
+        let name = unsafe { &(*font).lfFaceName };
+        let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
+        unsafe { (*(out.0 as *mut Vec<String>)).push(String::from_utf16_lossy(&name[..end])); }
+        1
+    }
+    let mut all: Vec<String> = Vec::new();
+    unsafe {
+        let screen = GetDC(None);
+        let any = LOGFONTW { lfCharSet: DEFAULT_CHARSET, ..Default::default() };
+        EnumFontFamiliesExW(screen, &any, Some(each), LPARAM(&mut all as *mut _ as isize), 0);
+        ReleaseDC(None, screen);
+    }
+    all.retain(|f| !f.starts_with('@'));
+    all.sort_by_key(|f| f.to_lowercase());
+    all.dedup();
+    all
+}
+
 pub fn running_apps() -> Vec<App> {
     unsafe extern "system" fn each(w: HWND, out: LPARAM) -> BOOL {
         unsafe {
@@ -266,6 +291,11 @@ pub fn app_icon(_id: &str) -> Option<Vec<u8>> { None }
 pub fn set_frame(window: *mut c_void, x: f64, y: f64, w: f64, h: f64) {
     let _ = unsafe { SetWindowPos(HWND(window), None, x.round() as i32, y.round() as i32, w.round() as i32, h.round() as i32, SWP_NOZORDER | SWP_NOACTIVATE) };
 }
+
+pub fn less_transparency() -> bool { false }
+
+/// Windows has no call that tells this
+pub fn screen_shared() -> bool { false }
 
 pub fn less_motion() -> bool {
     let mut on = BOOL(1);

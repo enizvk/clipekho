@@ -6,16 +6,17 @@ use clipekho_core::settings::Updates;
 use tauri::AppHandle;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::log;
 use crate::state::shared;
 use crate::windows;
 
 pub async fn newer(app: &AppHandle) -> Result<Option<Update>, String> {
     let found = app.updater().map_err(|e| e.to_string())?.check().await;
-    found.map_err(|e| format!("Could not check for updates: {e}"))
+    found.inspect_err(|_| log::note("update_check_failed", &[])).map_err(|e| format!("Could not check for updates: {e}"))
 }
 
 pub async fn install(update: Update) -> Result<(), String> {
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("Could not install the update: {e}"))
+    update.download_and_install(|_, _| {}, || {}).await.inspect_err(|_| log::note("update_failed", &[])).map_err(|e| format!("Could not install the update: {e}"))
 }
 
 /// Once a day, unless the user only checks by hand

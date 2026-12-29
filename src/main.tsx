@@ -13,6 +13,9 @@ import { Toast } from './Toast';
 const root = document.documentElement;
 const light = matchMedia('(prefers-color-scheme: light)');
 
+// Only the place in our code. The message could quote a clip.
+addEventListener('error', e => void api.logUiError(e.lineno, e.colno).catch(() => {}));
+
 async function main() {
   // Sample data, so the UI can be worked on in a normal browser
   if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) await (await import('./dev/mock')).install();

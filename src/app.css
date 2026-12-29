@@ -2,7 +2,7 @@
 html, body, #root { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; -webkit-user-select: none; cursor: default; }
 input, textarea, .preview .body { user-select: text; -webkit-user-select: text; }
 /* The window has the blur, the shadow and the position */
-.shelf, .shelf[data-place] { inset: 0; margin: 0; max-width: none !important; translate: none; box-shadow: inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--glass) 72%, transparent); transition: none; }
+.shelf, .shelf[data-place] { inset: 0; margin: 0; max-width: none !important; translate: none; box-shadow: inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, light-dark(rgb(244 244 246), rgb(30 30 32)) var(--opacity, 50%), transparent); transition: none; }
 .body.fill img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--r-card) - 5px); }
 .preview .body.fill img { object-fit: contain; }
 .item .thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -141,7 +141,10 @@ img.app { background: none; border-radius: 0; }
 
 /* Hidden clips: an orange lock, plain dots, and an eye to show the text in place */
 .item .thumb.locked { background: color-mix(in srgb, #ff9f43 20%, transparent); color: color-mix(in srgb, #ff9f43 70%, var(--ink)); }
+.item .thumb.link { background: color-mix(in srgb, #3b9eff 20%, transparent); color: color-mix(in srgb, #3b9eff 75%, var(--ink)); }
 .masked { font-family: var(--mono); }
+.veil { color: color-mix(in srgb, #ff9f43 70%, var(--ink)); font-family: var(--mono); }
+.dots { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Condensed rows hide the small line, but here it is the only clue to what the clip is */
 .shelf[data-dense="true"] .item .what.secret { display: flex; align-items: baseline; gap: 10px; }
 .shelf[data-dense="true"] .item .what.secret small { display: block; flex: none; }
@@ -169,3 +172,7 @@ img.app { background: none; border-radius: 0; }
 .head span { flex: 1; }
 .shelf .head button { display: flex; flex: none; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: calc(var(--r-ctl) - 3px); background: var(--well-hover); color: var(--ink); }
 .check { flex: none; margin: 0; padding: 6px 13px; color: var(--muted); font-size: calc(12px + var(--more, 0px)); }
+.slide { display: flex; flex: none; align-items: center; gap: 10px; }
+.slide input { width: 150px; accent-color: var(--accent); }
+.slide output { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.shelf[data-frosted="true"] :is(.preview, .card) { background: var(--well); }

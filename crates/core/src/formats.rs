@@ -53,6 +53,9 @@ pub fn find(text: &str, chosen: &BTreeMap<String, Action>) -> Option<(Action, &'
     masked
 }
 
+/// Is there any known secret, whatever the user chose?
+pub fn any(text: &str) -> bool { secrets(text.trim()).next().is_some() || COMPILED.iter().any(|r| r.is_match(text)) }
+
 /// Where each service token is. The other formats include text around the secret, so redact finds those itself.
 pub fn spans(text: &str) -> impl Iterator<Item = (Range<usize>, &'static str)> + '_ {
     const TOKENS: [&str; 6] = ["gitlab", "package", "cloud", "messaging", "work_tools", "key_files"];

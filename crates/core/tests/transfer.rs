@@ -37,10 +37,13 @@ fn other_files_are_refused() {
 
 #[test]
 fn bad_values_are_refused() {
-    let bad: [fn(&mut serde_json::Value); 8] = [
+    let bad: [fn(&mut serde_json::Value); 11] = [
         |v| v["settings"]["interval"] = 1.into(),
         |v| v["settings"]["scale"] = 900.into(),
         |v| v["settings"]["fontSize"] = 90.into(),
+        |v| v["settings"]["opacity"] = 10.into(),
+        |v| v["settings"]["font"] = "Arial\", url(x)".into(),
+        |v| v["settings"]["font"] = "x".repeat(101).into(),
         |v| v["settings"]["style"] = "neon".into(),
         |v| v["settings"]["keys"]["pin"] = "k".into(),
         |v| v["settings"]["keys"]["pin"] = "mod+r".into(),
@@ -62,4 +65,18 @@ fn files_from_before_the_rename_still_import() {
 fn settings_from_before_the_font_size_get_the_normal_one() {
     let s = import(&with(|v| { v["settings"].as_object_mut().unwrap().remove("fontSize"); }), &Settings::default()).unwrap();
     assert_eq!(s.font_size, 15);
+}
+
+#[test]
+fn older_settings_get_a_frosted_panel_that_is_easy_to_read() {
+    let s = import(&with(|v| { let s = v["settings"].as_object_mut().unwrap(); s.remove("frosted"); s.remove("opacity"); }), &Settings::default()).unwrap();
+    assert_eq!((s.frosted, s.opacity), (true, 50));
+}
+
+#[test]
+fn settings_from_before_fonts_use_the_system_font() {
+    let s = import(&with(|v| { v["settings"].as_object_mut().unwrap().remove("font"); }), &Settings::default()).unwrap();
+    assert_eq!(s.font, "");
+    let s = import(&with(|v| v["settings"]["font"] = "Avenir Next".into()), &Settings::default()).unwrap();
+    assert_eq!(s.font, "Avenir Next");
 }

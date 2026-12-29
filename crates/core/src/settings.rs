@@ -73,6 +73,8 @@ pub struct Settings {
     pub theme: Theme,
     /// Interface size in percent
     pub scale: u32,
+    /// Font family of the panel. Empty means the system font.
+    pub font: String,
     /// Text in the panel, in pixels before the interface size
     pub font_size: u32,
     pub on_top: bool,
@@ -81,6 +83,10 @@ pub struct Settings {
     pub fuzzy: bool,
     /// Leaves the windows out of screenshots, recordings and shared screens
     pub hide_from_capture: bool,
+    /// Lets a blurred desktop show through the panel
+    pub frosted: bool,
+    /// In percent, used when `frosted` is on
+    pub opacity: u32,
     /// Paste into the app in front. When off, the clip is only copied.
     pub direct: bool,
     pub paste_as: PasteAs,
@@ -116,7 +122,7 @@ impl Default for Settings {
             open_at: OpenAt::Last, last_list: None, last_cards: None, cards_width: None, list_width: None, preview_width: None, list_height: None,
             app_icons: true, file_icons: true,
             pins_at: PinsAt::Top, pin_line: true,
-            theme: Theme::System, scale: 100, font_size: 15, on_top: false, on_open: OnOpen::New, fuzzy: true, hide_from_capture: true,
+            theme: Theme::System, scale: 100, font: String::new(), font_size: 15, on_top: false, on_open: OnOpen::New, fuzzy: true, hide_from_capture: true, frosted: true, opacity: 50,
             direct: true, paste_as: PasteAs::Original, interval: 250,
             login: false, tray: true, paused: false,
             keys: [("open", "mod+shift+v"), ("reset", "mod+r")].map(|(a, k)| (a.into(), k.into())).into(),
@@ -135,6 +141,9 @@ impl Settings {
         if !(1..=1440).contains(&self.secrets_minutes) { return Err(Error::Invalid("Enter a whole number of minutes from 1 to 1,440.")); }
         if ![250, 500, 1000, 2000].contains(&self.interval) { return Err(Error::Invalid("Choose one of the listed intervals.")); }
         if !FONT_SIZES.contains(&self.font_size) || !SCALES.contains(&self.scale) { return Err(Error::Invalid("Choose one of the listed sizes.")); }
+        // It ends up in a style, so nothing that could end the name early
+        if self.font.chars().count() > 100 || self.font.contains(|c: char| c.is_control() || c == '"' || c == '\\') { return Err(Error::Invalid("Choose one of the listed fonts.")); }
+        if !(30..=95).contains(&self.opacity) { return Err(Error::Invalid("Choose an opacity from 30 to 95%.")); }
         if self.quick_key == self.format_key { return Err(Error::Invalid("Quick paste and paste format need different keys.")); }
         Ok(())
     }

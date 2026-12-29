@@ -1,7 +1,7 @@
 //! Everything the UI can ask for.
 use std::path::Path;
 
-use clipekho_core::files::{Look, look};
+use clipekho_core::files::{self, Look, look};
 use clipekho_core::fuzzy::hit;
 use clipekho_core::history::{Clear, Query};
 use clipekho_core::rules::{Filter, tidy_glob};
@@ -18,7 +18,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::{clips_changed, home, now, shared};
-use crate::{editor, keys, menu, panel, paste, update, windows};
+use crate::{editor, keys, log, menu, panel, paste, update, windows};
 
 type Reply<T = ()> = Result<T, String>;
 fn say(e: impl ToString) -> String { e.to_string() }
@@ -30,7 +30,7 @@ fn cut(s: &str, n: usize) -> String { s[..s.floor_char_boundary(n)].into() }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Start { settings: Settings, defaults: Settings, lists: Vec<List>, os: &'static str, version: String, accent: Option<String>, can_paste: bool, damaged: usize }
+struct Start { settings: Settings, defaults: Settings, lists: Vec<List>, os: &'static str, version: String, accent: Option<String>, can_paste: bool, no_glass: bool, damaged: usize }
 
 #[tauri::command]
 fn start(app: AppHandle) -> Start {
@@ -38,7 +38,7 @@ fn start(app: AppHandle) -> Start {
     let h = s.history();
     Start {
         settings: h.settings().clone(), defaults: Settings::default(), lists: h.lists().to_vec(), damaged: h.damaged(),
-        os: if cfg!(windows) { "windows" } else { "mac" }, version: app.package_info().version.to_string(), accent: os::accent(), can_paste: os::can_paste(false),
+        os: if cfg!(windows) { "windows" } else { "mac" }, version: app.package_info().version.to_string(), accent: os::accent(), can_paste: os::can_paste(false), no_glass: os::less_transparency(),
     }
 }
 
@@ -136,10 +136,6 @@ fn copy_image_text(app: AppHandle, id: i64) -> Reply {
     Ok(())
 }
 
-/// The app that gets the paste, for the menu text
-#[tauri::command]
-fn target(app: AppHandle) -> Option<String> { shared(&app).target.lock().ok()?.as_ref().map(|a| a.name.clone()) }
-
 #[tauri::command]
 fn toggle_pin(app: AppHandle, id: i64) -> Reply { change(&app, |h| h.toggle_pin(id)) }
 #[tauri::command]
@@ -207,9 +203,10 @@ fn apply(app: &AppHandle, mut new: Settings) -> Reply<usize> {
     if new.hide_from_capture != old.hide_from_capture { windows::hide_from_capture(app, new.hide_from_capture); }
     if new.theme != old.theme { windows::theme(app, new.theme); }
     if new.scale != old.scale { panel::rescale(app, new.zoom()); windows::rescale(app, new.zoom()); }
+    log::settings(&new);
     let _ = app.emit("settings", &new);
     if trimmed > 0 || new.fuzzy != old.fuzzy || (&new.formats, new.secrets, new.secrets_minutes) != (&old.formats, old.secrets, old.secrets_minutes) { clips_changed(app); }
-    if (new.tray, new.paused) != (old.tray, old.paused) { menu::refresh_tray(app); }
+    if (new.tray, new.paused, new.hide_from_capture) != (old.tray, old.paused, old.hide_from_capture) { menu::refresh_tray(app); }
     if (new.style, new.dense, new.preview, new.open_at, new.scale) != (old.style, old.dense, old.preview, old.open_at, old.scale) { panel::refit(app, new.scale == old.scale); }
     Ok(trimmed)
 }
@@ -230,6 +227,39 @@ fn export_settings(app: AppHandle) {
         windows::toast(&a, &match std::fs::write(&path, &bytes) { Ok(()) => "Settings exported".into(), Err(e) => format!("Could not export: {e}") });
     });
 }
+
+#[derive(Serialize)]
+struct LogState { on: bool, size: u64 }
+#[tauri::command]
+fn log_state() -> LogState { log::get().map_or(LogState { on: false, size: 0 }, |l| LogState { on: l.on(), size: l.size() }) }
+
+#[tauri::command]
+fn log_turn(app: AppHandle, on: bool) -> Reply<LogState> {
+    let l = log::get().ok_or("The log can't be used right now.")?;
+    if !on { log::note("log_off", &[]); }
+    l.turn(on).map_err(say)?;
+    if on { log::header(&app); }
+    Ok(log_state())
+}
+
+#[tauri::command]
+fn log_delete() -> Reply<LogState> { if let Some(l) = log::get() { l.delete().map_err(say)?; } Ok(log_state()) }
+
+#[tauri::command]
+fn log_save(app: AppHandle) -> Reply {
+    let bytes = log::get().and_then(|l| l.read()).ok_or("The log is empty.")?;
+    let a = app.clone();
+    app.dialog().file().set_file_name("Clipekho log.txt").add_filter("Text", &["txt"]).save_file(move |to| {
+        let Some(path) = to.and_then(|t| t.into_path().ok()) else { return };
+        windows::toast(&a, &match std::fs::write(&path, &bytes) { Ok(()) => "Log saved".into(), Err(e) => format!("Could not save: {e}") });
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn log_failure(app: AppHandle, command: String) { log::command_failed(&app, &command); }
+#[tauri::command]
+fn log_ui_error(line: u32, column: u32) { log::note("ui_error", &[("line", u64::from(line).into()), ("column", u64::from(column).into())]); }
 
 #[derive(Serialize)]
 struct Imported { settings: Settings, deletes: usize }
@@ -257,6 +287,8 @@ fn which_pattern(patterns: Vec<String>, name: String) -> Option<String> { clipek
 
 #[derive(Serialize)]
 struct AppRow { id: String, name: String }
+#[tauri::command]
+fn fonts() -> Vec<String> { os::fonts() }
 #[tauri::command]
 fn running_apps() -> Vec<AppRow> { os::running_apps().into_iter().map(|a| AppRow { id: a.id, name: a.name }).collect() }
 
@@ -324,6 +356,10 @@ fn choices_for(app: &AppHandle, files: &[String]) -> Choices {
 #[tauri::command]
 fn openers(app: AppHandle, id: i64) -> Reply<Choices> { Ok(choices_for(&app, &existing_files(&app, id)?)) }
 
+/// A hidden clip with dots for its secrets. A row only has the start of it.
+#[tauri::command]
+fn masked_text(app: AppHandle, id: i64) -> Reply<String> { Ok(shared(&app).history().get(id).map_err(say)?.text.clone()) }
+
 /// `with` is one of the offered apps, or "other" to pick one
 #[tauri::command]
 fn open_with(app: AppHandle, id: i64, with: String) -> Reply {
@@ -335,11 +371,13 @@ fn open_with(app: AppHandle, id: i64, with: String) -> Reply {
         start_app(app, opener, files);
         return Ok(());
     }
-    panel::hide(&app);
     let a = app.clone();
     let (folder, ext) = if cfg!(target_os = "macos") { ("/Applications", "app") } else { ("C:\\Program Files", "exe") };
-    app.dialog().file().set_directory(folder).add_filter("Apps", &[ext]).pick_file(move |f| {
+    let (dialog, stay) = panel::attach(&app, app.dialog().file());
+    dialog.set_directory(folder).add_filter("Apps", &[ext]).pick_file(move |f| {
+        drop(stay);
         let Some((path, name)) = f.and_then(|f| f.into_path().ok()).and_then(|p| os::app_file(&p.to_string_lossy())) else { return };
+        panel::hide(&a);
         start_app(a, Opener { path, name }, files);
     });
     Ok(())
@@ -376,15 +414,18 @@ fn start_app(app: AppHandle, opener: Opener, files: Vec<String>) {
 #[tauri::command]
 fn save_file(app: AppHandle, id: i64) -> Reply {
     let p = shared(&app).history().payload(id).map_err(say)?;
-    let (name, ext, bytes) = match (p.image, p.text) {
-        (Some(i), _) => ("Image.png", "png", i),
-        (_, Some(t)) => ("Text.txt", "txt", t.into_bytes()),
+    let (dialog, stay) = panel::attach(&app, app.dialog().file());
+    let (dialog, bytes) = match (p.image, p.text) {
+        (Some(i), _) => (dialog.set_file_name("Image.png").add_filter("PNG", &["png"]), i),
+        // No filter, so the name can end in .md, .json or anything else
+        (_, Some(t)) => (dialog.set_file_name(files::new_name(&t)), t.into_bytes()),
         _ => return Err("This clip can't be saved as a file.".into()),
     };
-    panel::hide(&app);
     let a = app.clone();
-    app.dialog().file().set_file_name(name).add_filter(ext.to_uppercase(), &[ext]).save_file(move |to| {
+    dialog.save_file(move |to| {
+        drop(stay);
         let Some(path) = to.and_then(|t| t.into_path().ok()) else { return };
+        panel::hide(&a);
         windows::toast(&a, &match std::fs::write(&path, &bytes) { Ok(()) => "Saved".into(), Err(e) => format!("Could not save: {e}") });
     });
     Ok(())
@@ -401,11 +442,16 @@ async fn install_update(app: AppHandle) -> Reply {
     app.restart()
 }
 
-pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        start, query, full_text, file_look, edit_source, paste_clip, copy_clip, safe_text, paste_safe, copy_image_text, target, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
-        add_list, remove_list, lists, would_clear, clear, would_trim, set_settings, recording, tidy_pattern, which_pattern, running_apps, show_menu,
-        drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, openers, open_with, open_editor, save_file, check_updates, install_update,
-        export_settings, read_settings_file
-    ]
+/// Also gives the log their names, so it never needs text from the UI
+macro_rules! commands {
+    ($($name:ident),*) => {
+        pub const NAMES: &[&str] = &[$(stringify!($name)),*];
+        pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static { tauri::generate_handler![$($name),*] }
+    };
 }
+commands![
+    start, query, full_text, file_look, edit_source, paste_clip, copy_clip, safe_text, paste_safe, copy_image_text, toggle_pin, set_title, edit_text, set_list, remove_clip, restore_clip,
+    add_list, remove_list, lists, would_clear, clear, would_trim, set_settings, recording, tidy_pattern, which_pattern, masked_text, fonts, running_apps, show_menu,
+    drag, resize, hide, open_settings, open_dialog, close_me, allow_paste, open_link, open_page, reveal, openers, open_with, open_editor, save_file, check_updates, install_update,
+    export_settings, read_settings_file, log_state, log_turn, log_save, log_delete, log_failure, log_ui_error
+];

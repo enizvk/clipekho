@@ -23,8 +23,28 @@ static RULES: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
     .into()
 });
 
+const DOTS: &str = "••••••••";
+/// Longer texts are hidden as a whole, so a copy never waits for the search
+const QUICK: usize = 64 * 1024;
+
+/// The text of a hidden clip with dots for each secret. Empty means hide it all, because there is
+/// nothing around the secret to show, or its exact place is unclear.
+pub fn masked(text: &str) -> String {
+    if text.len() > QUICK { return String::new(); }
+    let ranges = find(text);
+    // No pattern fits a "<>", so whatever still matches was missed above
+    let rest = fill(text, &ranges, |_| "<>".into());
+    if ranges.is_empty() || formats::any(&rest) || !rest.contains(char::is_alphanumeric) { return String::new(); }
+    fill(text, &ranges, |_| DOTS.into())
+}
+
 /// The safe text, and how many secrets were replaced
 pub fn redact(text: &str) -> (String, usize) {
+    let ranges = find(text);
+    (fill(text, &ranges, |label| format!("[{label}]")), ranges.len())
+}
+
+fn find(text: &str) -> Vec<(Range<usize>, &str)> {
     let mut found: Vec<(Range<usize>, &str)> = classify::spans(text).chain(formats::spans(text)).collect();
     for (label, rule) in RULES.iter() {
         found.extend(rule.captures_iter(text).filter_map(|c| ["v", "w", "x"].iter().find_map(|g| c.name(g)).map(|m| (m.range(), *label))));
@@ -38,12 +58,16 @@ pub fn redact(text: &str) -> (String, usize) {
             _ => merged.push((r, label)),
         }
     }
+    merged
+}
+
+fn fill(text: &str, ranges: &[(Range<usize>, &str)], with: impl Fn(&str) -> String) -> String {
     let (mut out, mut at) = (String::with_capacity(text.len()), 0);
-    for (r, label) in &merged {
+    for (r, label) in ranges {
         out.push_str(&text[at..r.start]);
-        out.push_str(&format!("[{label}]"));
+        out.push_str(&with(label));
         at = r.end;
     }
     out.push_str(&text[at..]);
-    (out, merged.len())
+    out
 }

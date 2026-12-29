@@ -255,6 +255,62 @@ describe('screen sharing', () => {
   });
 });
 
+describe('troubleshooting log', () => {
+  const box = () => document.querySelector<HTMLInputElement>('[aria-label="Keep a log"]')!;
+  it('is off, and the file can be saved or deleted once it exists', async () => {
+    await click('General');
+    expect(box().checked).toBe(false);
+    expect(document.body.textContent).not.toContain('Log file');
+    act(() => box().click());
+    await settle();
+    expect(box().checked).toBe(true);
+    await click('Save a copy…');
+    expect(calls.some(c => c.cmd === 'log_save')).toBe(true);
+    await click('Delete');
+    expect(document.body.textContent).not.toContain('Log file');
+    expect(box().checked).toBe(true);
+  });
+});
+
+describe('font', () => {
+  it('offers the installed fonts and saves the chosen one', async () => {
+    await click('Appearance');
+    const pick = document.querySelector<HTMLSelectElement>('select[aria-label="Font"]')!;
+    expect([...pick.options].map(o => o.text)).toEqual(['System font', 'Arial', 'Avenir Next', 'Georgia', 'Menlo']);
+    act(() => { pick.value = 'Georgia'; pick.dispatchEvent(new Event('change', { bubbles: true })); });
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).font).toBe('Georgia');
+  });
+});
+
+describe('frosted glass', () => {
+  const slider = () => document.querySelector<HTMLInputElement>('[aria-label="Opacity"]');
+  it('has an opacity slider only while it is on', async () => {
+    await click('Appearance');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider(), '80');
+      slider()!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).opacity).toBe(80);
+    act(() => document.querySelector<HTMLElement>('[aria-label="Frosted glass"]')!.click());
+    await settle();
+    expect((saved().at(-1)!.args.settings as typeof defaults).frosted).toBe(false);
+    expect(slider()).toBeNull();
+  });
+});
+
+describe('frosted glass on a system without transparency', () => {
+  it('says why the panel stays solid', async () => {
+    const start = await api.start();
+    await click('Appearance');
+    expect(document.body.textContent).not.toContain('Reduce transparency');
+    act(() => root.render(<SettingsWindow key="solid" start={{ ...start, noGlass: true }} />));
+    await click('Appearance');
+    expect(document.body.textContent).toContain('Reduce transparency');
+  });
+});
+
 describe('typo search', () => {
   it('can be turned off', async () => {
     await click('General');
@@ -266,7 +322,7 @@ describe('typo search', () => {
 
 describe('groups on each page', () => {
   it.each([
-    ['General', ['Opening and search', 'Pasting', 'Clipboard and startup', 'Settings file']],
+    ['General', ['Opening and search', 'Pasting', 'Clipboard and startup', 'Settings file', 'Troubleshooting']],
     ['Appearance', ['Theme and size', 'Panel', 'Clips', 'Pinned clips']],
     ['Shortcuts', ['Open and reset', 'From any app', 'While the panel is open', 'Hold a key']],
     ['History', ['Limits', 'Clear history']],

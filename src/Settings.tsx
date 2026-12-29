@@ -2,8 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import examples from './examples.json';
 import { listen } from '@tauri-apps/api/event';
 import logo from '../src-tauri/icons/128x128.png';
-import { api, type Exclusions, type Hold, type RuleKind, type Settings, type Site, type Start, type Unit } from './api';
-import { plural } from './format';
+import { api, type Exclusions, type Hold, type LogState, type RuleKind, type Settings, type Site, type Start, type Unit } from './api';
+import { plural, sizeOf } from './format';
 import { ACTIONS, comboOf, problem, show } from './keys';
 import { KINDS } from './menus';
 import { Ico, vars } from './ui';
@@ -53,14 +53,21 @@ function Pick<T extends string>({ name, value, options, onChange }: { name: stri
 const Switch = ({ name, on, onChange }: { name: string; on: boolean; onChange: (v: boolean) => void }) => <input type="checkbox" className="switch" aria-label={name} checked={on} onChange={e => onChange(e.target.checked)} />;
 
 function Appearance({ s, save, start }: PageProps) {
+  const [fonts, setFonts] = useState<string[] | null>(null);
+  useEffect(() => { void api.fonts().then(setFonts); }, []);
+  // An imported font may be missing on this computer
+  const missing: [string, string][] = s.font && !fonts?.includes(s.font) ? [[s.font, fonts ? `${s.font} (not installed)` : s.font]] : [];
   return <>
     <Group title="Theme and size" icon="color">
       <Line name="Theme"><Pick name="Theme" value={s.theme} options={{ system: 'Match system', light: 'Light', dark: 'Dark' }} onChange={theme => save({ theme })} /></Line>
       <Line name="Accent color" note={`Follows ${start.os === 'mac' ? 'macOS' : 'Windows'}.`}><i className="dot" style={{ ...vars({ '--c': 'var(--accent)' }), width: 18, height: 18 }} /></Line>
+      <Line name="Font" note="Text in the panel only."><Pick name="Font" value={s.font} options={[['', 'System font'], ...missing, ...(fonts ?? []).map((f): [string, string] => [f, f])]} onChange={font => save({ font })} /></Line>
       <Line name="Font size" note="Text in the panel only."><Pick name="Font size" value={String(s.fontSize)} options={[11, 12, 13, 14, 15, 16, 17, 18, 20].map(n => [String(n), n === 15 ? '15 px (normal)' : `${n} px`])} onChange={v => save({ fontSize: +v })} /></Line>
       <Line name="Interface size" note="Makes text, icons and the panel smaller or bigger."><Pick name="Interface size" value={String(s.scale)} options={[80, 90, 100, 110, 125, 150, 175].map(n => [String(n), n === 100 ? '100% (normal)' : `${n}%`])} onChange={v => save({ scale: +v })} /></Line>
     </Group>
     <Group title="Panel" icon="preview">
+      <Line name="Frosted glass" note="Lets a blurred view of your desktop show through the panel." bad={s.frosted && start.noGlass ? 'The panel stays solid because Reduce transparency is on in System Settings > Accessibility > Display.' : undefined}><Switch name="Frosted glass" on={s.frosted} onChange={frosted => save({ frosted })} /></Line>
+      {s.frosted && <Line name="Opacity" note="Lower shows more of the desktop. Higher is easier to read."><span className="slide"><input type="range" aria-label="Opacity" min={30} max={95} step={5} value={s.opacity} onChange={e => save({ opacity: Number(e.target.value) })} /><output>{s.opacity}%</output></span></Line>}
       <Line name="Style" note="Cards show more of each clip. Drag the sides of the panel to resize it."><Pick name="Style" value={s.style} options={{ cards: 'Cards', list: 'List' }} onChange={style => save({ style })} /></Line>
       <Line name="Open at" note="Drag the panel by its top bar to move it."><Pick name="Open at" value={s.openAt} options={{ last: 'Last position', cursor: 'Near cursor', center: 'Screen center', top: 'Screen top', bottom: 'Screen bottom' }} onChange={openAt => save({ openAt })} /></Line>
       <Line name="Condensed" note="Smaller items, so more fit on screen."><Switch name="Condensed" on={s.dense} onChange={dense => save({ dense })} /></Line>
@@ -104,6 +111,9 @@ function General({ s, save, start }: PageProps) {
     <Group title="Settings file" icon="file">
       <SettingsFile save={save} />
     </Group>
+    <Group title="Troubleshooting" icon="info">
+      <Troubleshooting />
+    </Group>
   </>;
 }
 
@@ -120,6 +130,20 @@ function SettingsFile({ save }: { save: Save }) {
       <button className={found.deletes ? 'danger' : ''} onClick={() => void save(found.settings).then(ok => { if (ok) setFound(null); })}>{found.deletes ? 'Replace and delete' : 'Replace'}</button>
       <button onClick={() => setFound(null)}>Cancel</button>
     </div></div>}
+  </>;
+}
+
+function Troubleshooting() {
+  const [log, setLog] = useState<LogState>({ on: false, size: 0 });
+  const [bad, setBad] = useState('');
+  const run = (p: Promise<LogState | void>) => { setBad(''); p.then(l => { if (l) setLog(l); }).catch(e => setBad(String(e))); };
+  useEffect(() => run(api.logState()), []);
+  return <>
+    <Line name="Keep a log" note="Turn this on only while you look for a problem, then turn it off. It notes what Clipekho does and when, such as &quot;clip saved&quot; or &quot;paste failed&quot;. It never holds your clips, passwords, searches, file names or app names." bad={bad}><Switch name="Keep a log" on={log.on} onChange={on => run(api.logTurn(on))} /></Line>
+    {log.size > 0 && <Line name="Log file" note={`${sizeOf(log.size)} on this computer. Clipekho never sends it. You can read it before you share it.`}>
+      <button className="key" onClick={() => run(api.logSave())}>Save a copy…</button>
+      <button className="key" onClick={() => run(api.logDelete())}>Delete</button>
+    </Line>}
   </>;
 }
 
@@ -347,7 +371,7 @@ function SecretTime({ s, save }: Pick<PageProps, 's' | 'save'>) {
   // Not on every key: "30" passes through "3", which would delete too early
   const commit = () => { if (+n !== s.secretsMinutes) void change({ secrets: 'custom', secretsMinutes: Number.isInteger(+n) ? +n : 0 }); };
   return <>
-    <Line name="How long to keep hidden clips" note="Hidden clips show no text, but you can still paste them. This covers everything set to Mask below, and some password manager clips.">
+    <Line name="How long to keep hidden clips" note="Hidden clips show dots for the secret part, or for all of it. You can still paste them. This covers everything set to Mask below, and some password manager clips.">
       <Pick name="Secrets" value={shown.secrets} options={SECRET_TIMES} onChange={pick} />
       {shown.secrets === 'custom' && <><input type="number" min={1} max={1440} aria-label="Minutes" value={n} onChange={e => setN(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }} /><span>min</span></>}
     </Line>

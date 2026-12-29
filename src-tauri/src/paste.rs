@@ -8,7 +8,7 @@ use clipekho_platform::{self as os, Content};
 use tauri::AppHandle;
 
 use crate::state::{board, clips_changed, now, shared};
-use crate::{panel, windows};
+use crate::{log, panel, windows};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Form { Original, Plain, /* secrets replaced */ Safe }
@@ -52,8 +52,10 @@ pub fn paste(app: &AppHandle, id: i64, form: Form) -> Result<(), String> {
     let settings = s.settings();
     let target = s.target.lock().ok().and_then(|t| t.clone());
     if !settings.on_top { panel::hide(app); }
-    let Some(target) = target.filter(|_| settings.direct) else { windows::toast(app, "Copied"); return Ok(()) };
+    let has_target = target.is_some();
+    let Some(target) = target.filter(|_| settings.direct) else { log::note("paste", &[("result", "copied_only".into()), ("has_target", has_target.into())]); windows::toast(app, "Copied"); return Ok(()) };
     if !os::can_paste(false) {
+        log::note("paste", &[("result", "no_access".into())]);
         os::can_paste(true);
         windows::toast(app, "Copied. Allow Accessibility access to paste directly.");
         return Ok(());
@@ -66,10 +68,11 @@ pub fn paste(app: &AppHandle, id: i64, form: Form) -> Result<(), String> {
             if front(&app).is_some_and(|a| a.target == target.target) {
                 thread::sleep(Duration::from_millis(30));
                 os::press_paste();
-                return;
+                return log::note("paste", &[("result", "sent".into())]);
             }
             thread::sleep(Duration::from_millis(15));
         }
+        log::note("paste", &[("result", "no_focus".into())]);
         windows::toast(&app, "Copied. The other app did not come to the front.");
     });
     Ok(())

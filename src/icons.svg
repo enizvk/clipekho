@@ -27,4 +27,10 @@
 <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c4 4 4 8 0 12M8 2c-4 4-4 8 0 12"/></symbol>
 <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500l.5 8.500h6l.5-8.500"/></symbol>
 <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.500" y="5.500" width="8" height="8" rx="1.500"/><path d="M10.500 3.500v-.2A1.300 1.300 0 0 0 9.200 2H3.800A1.800 1.800 0 0 0 2 3.800v5.400a1.300 1.300 0 0 0 1.300 1.300h.2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 5v6.500A1.500 1.500 0 0 0 3.500 13h9a1.500 1.500 0 0 0 1.500-1.500v-5A1.500 1.500 0 0 0 12.500 5H8L6.500 3.200h-3A1.500 1.500 0 0 0 2 4.700z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 16 16"><path d="M2.500 3.500v4l6 6a1.200 1.200 0 0 0 1.700 0l3.300-3.300a1.200 1.200 0 0 0 0-1.700l-6-6h-4a1 1 0 0 0-1 1z"/><circle cx="5.500" cy="5.500" r=".7"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="m3 13 .6-2.900 7.200-7.200a1.300 1.300 0 0 1 1.900 0l.4.4a1.300 1.300 0 0 1 0 1.900l-7.200 7.200zM9.500 4.200l2.300 2.300"/></symbol>
+  <symbol id="i-save" viewBox="0 0 16 16"><path d="M8 2.500v7M5 6.800l3 3 3-3M2.500 10.500v1.700a1.300 1.300 0 0 0 1.300 1.300h8.400a1.300 1.300 0 0 0 1.300-1.300v-1.700"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path d="M6 4h7.500M6 8h7.500M6 12h7.500M2.800 4h.1M2.800 8h.1M2.800 12h.1"/></symbol>
 </svg>

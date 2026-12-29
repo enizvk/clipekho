@@ -11,7 +11,7 @@ use crate::files;
 use crate::classify::classify;
 use crate::fuzzy::Word;
 use crate::images;
-use crate::redact::redact;
+use crate::redact::{masked, redact};
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::{Error, Key, Kind, List, Meta, Payload, Result, SCAN};
@@ -19,6 +19,7 @@ use crate::{Error, Key, Kind, List, Meta, Payload, Result, SCAN};
 pub const UNDO_MS: i64 = 5000;
 /// Longest text kept in memory for the list and search
 const SHOWN: usize = 16 * 1024;
+fn start(text: &str) -> String { text[..text.floor_char_boundary(SHOWN)].into() }
 
 #[derive(Default)]
 pub struct Captured {
@@ -74,6 +75,7 @@ impl History {
     }
 
     pub fn damaged(&self) -> usize { self.damaged }
+    pub fn count(&self) -> usize { self.clips.len() }
     pub fn lists(&self) -> &[List] { &self.lists }
     pub fn settings(&self) -> &Settings { &self.settings }
     pub fn payload(&self, id: i64) -> Result<Payload> { self.store.payload(id) }
@@ -119,7 +121,7 @@ impl History {
     pub fn set_image_text(&mut self, id: i64, text: &str) -> Result<()> {
         let i = self.find(id)?;
         let safe = redact(text).0;
-        let meta = Meta { image_text: Some(safe[..safe.floor_char_boundary(SHOWN)].into()), ..self.clips[i].meta.clone() };
+        let meta = Meta { image_text: Some(start(&safe)), ..self.clips[i].meta.clone() };
         self.store.save_meta(&meta)?;
         self.clips[i] = meta.into();
         Ok(())
@@ -181,9 +183,10 @@ impl History {
 
     /// Hides a new clip's text when a choice says so. A 1Password clip keeps its label.
     fn judge(&self, meta: &mut Meta, payload: &Payload) -> Option<Action> {
-        let (action, name) = formats::find(payload.text.as_deref()?, &self.settings.formats)?;
+        let text = payload.text.as_deref()?;
+        let (action, name) = formats::find(text, &self.settings.formats)?;
+        meta.text = if meta.secret.is_some() { String::new() } else { start(&masked(text)) };
         meta.secret.get_or_insert_with(|| name.into());
-        meta.text = String::new();
         Some(action)
     }
 
@@ -267,8 +270,8 @@ impl History {
             let one_password = m.secret.as_deref() == Some("1Password") || from_1password(m.app_id.as_deref(), None, &[]);
             let secret = one_password.then_some("1Password").or(format.map(|(_, name)| name));
             if m.secret.as_deref() == secret { continue; }
-            let shown = if secret.is_some() { "" } else { &text[..text.floor_char_boundary(SHOWN)] };
-            changed.push(Meta { secret: secret.map(Into::into), text: shown.into(), ..m.clone() });
+            let shown = match secret { None => start(&text), _ if one_password => String::new(), _ => start(&masked(&text)) };
+            changed.push(Meta { secret: secret.map(Into::into), text: shown, ..m.clone() });
         }
         (changed, skipped)
     }
@@ -391,7 +394,7 @@ fn describe(c: Captured, now: i64) -> Option<(Meta, Payload, Option<Vec<u8>>)> {
         m.rich = p.html.is_some() || p.rtf.is_some();
         // The other secrets depend on settings, which judge applies
         m.secret = private.then(|| "1Password".into());
-        if m.secret.is_none() { m.text = text[..text.floor_char_boundary(SHOWN)].into(); }
+        if m.secret.is_none() { m.text = start(text); }
         p.image = None;
     } else {
         let r = images::prepare(p.image.take()?)?;

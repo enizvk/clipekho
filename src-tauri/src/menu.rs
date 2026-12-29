@@ -1,10 +1,12 @@
 use std::sync::atomic::Ordering::Relaxed;
 
 use serde::Deserialize;
-use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
+use crate::sharing::{self, Look};
 use crate::state::shared;
 use crate::{commands, panel, windows};
 
@@ -28,9 +30,21 @@ pub struct Item {
     /// Empty means a line
     #[serde(default)]
     text: String,
+    icon: Option<String>,
     checked: Option<bool>,
     key: Option<String>,
     items: Option<Vec<Item>>,
+}
+
+/// Made by scripts/menu-icons.swift from src/icons.svg
+fn picture(name: &str) -> Option<Image<'static>> {
+    macro_rules! find { ($($n:literal)*) => { match name { $($n => &include_bytes!(concat!("../icons/menu/", $n, ".png"))[..],)* _ => return None } } }
+    let i = Image::from_bytes(find!("clip" "text" "lock" "copy" "image" "globe" "open" "folder" "tag" "pencil" "save" "pin" "list" "block" "trash")).ok()?;
+    if cfg!(target_os = "macos") { return Some(i); }
+    // Windows shows icons as they are, and only gray can be seen on both a light and a dark menu
+    let (mut pixels, w, h) = (i.rgba().to_vec(), i.width(), i.height());
+    for p in pixels.as_chunks_mut::<4>().0 { p[..3].fill(128); }
+    Some(Image::new_owned(pixels, w, h))
 }
 
 fn build(app: &AppHandle, items: &[Item]) -> tauri::Result<Vec<Box<dyn IsMenuItem<tauri::Wry>>>> {
@@ -38,12 +52,19 @@ fn build(app: &AppHandle, items: &[Item]) -> tauri::Result<Vec<Box<dyn IsMenuIte
         let id = format!("ui:{}", i.id);
         // An odd key only costs the hint, never the item
         let key = i.key.as_deref().filter(|k| !k.is_empty());
+        let icon = i.icon.as_deref().and_then(picture);
         Ok(if i.text.is_empty() { Box::new(PredefinedMenuItem::separator(app)?) }
         else if let Some(sub) = &i.items {
             let inner = build(app, sub)?;
-            Box::new(Submenu::with_items(app, &i.text, true, &inner.iter().map(AsRef::as_ref).collect::<Vec<_>>())?)
+            let sub = Submenu::with_items(app, &i.text, true, &inner.iter().map(AsRef::as_ref).collect::<Vec<_>>())?;
+            if icon.is_some() { sub.set_icon_templated(icon)?; }
+            Box::new(sub)
         } else if let Some(on) = i.checked {
             Box::new(CheckMenuItem::with_id(app, &id, &i.text, true, on, key).or_else(|_| CheckMenuItem::with_id(app, &id, &i.text, true, on, None::<&str>))?)
+        } else if icon.is_some() {
+            let item = IconMenuItem::with_id(app, &id, &i.text, true, None, key).or_else(|_| IconMenuItem::with_id(app, &id, &i.text, true, None, None::<&str>))?;
+            item.set_icon_templated(icon)?;
+            Box::new(item)
         } else {
             Box::new(MenuItem::with_id(app, &id, &i.text, true, key).or_else(|_| MenuItem::with_id(app, &id, &i.text, true, None::<&str>))?)
         })
@@ -74,7 +95,7 @@ pub fn clicked(app: &AppHandle, id: &str) {
 }
 
 fn tray_menu(app: &AppHandle, paused: bool) -> tauri::Result<Menu<tauri::Wry>> {
-    Menu::with_items(app, &[
+    let menu = Menu::with_items(app, &[
         &MenuItem::with_id(app, "tray:open", "Open", true, None::<&str>)?,
         &CheckMenuItem::with_id(app, "tray:pause", "Pause capture", true, paused, None::<&str>)?,
         &MenuItem::with_id(app, "tray:settings", "Settings…", true, None::<&str>)?,
@@ -82,16 +103,19 @@ fn tray_menu(app: &AppHandle, paused: bool) -> tauri::Result<Menu<tauri::Wry>> {
         &MenuItem::with_id(app, "tray:updates", "Check for Updates…", true, None::<&str>)?,
         &MenuItem::with_id(app, "tray:about", "About Clipekho", true, None::<&str>)?,
         &MenuItem::with_id(app, "tray:quit", "Quit Clipekho", true, None::<&str>)?,
-    ])
+    ])?;
+    let note = match sharing::now(app) { Look::Normal => return Ok(menu), Look::Hidden => "Hidden from screen sharing", Look::Exposed => "Visible in screen sharing" };
+    menu.prepend_items(&[&MenuItem::new(app, note, false, None::<&str>)?, &PredefinedMenuItem::separator(app)?])?;
+    Ok(menu)
 }
 
-fn icon(paused: bool) -> tauri::Result<tauri::image::Image<'static>> {
+fn icon(paused: bool) -> tauri::Result<Image<'static>> {
     #[cfg(target_os = "macos")]
     const ICONS: [&[u8]; 2] = [include_bytes!("../icons/tray.png"), include_bytes!("../icons/tray-paused.png")];
     // Windows does not recolor tray icons, and black would vanish on a dark taskbar
     #[cfg(not(target_os = "macos"))]
     const ICONS: [&[u8]; 2] = [include_bytes!("../icons/tray-windows.png"), include_bytes!("../icons/tray-windows-paused.png")];
-    tauri::image::Image::from_bytes(ICONS[usize::from(paused)])
+    Image::from_bytes(ICONS[usize::from(paused)])
 }
 
 pub fn tray(app: &AppHandle) -> tauri::Result<()> {
@@ -105,10 +129,22 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
 
 pub fn show_tray(app: &AppHandle, on: bool) { if let Some(t) = app.tray_by_id(TRAY) { let _ = t.set_visible(on); } }
 
+/// `crossed` is how much of the line through a hidden icon is drawn, from 0 to 1
+pub fn draw_tray(app: &AppHandle, crossed: f32) {
+    let (Some(t), Ok(i)) = (app.tray_by_id(TRAY), icon(shared(app).settings().paused)) else { return };
+    let (mut pixels, w, h) = (i.rgba().to_vec(), i.width(), i.height());
+    let _ = match sharing::now(app) {
+        Look::Normal => t.set_icon_templated(Some(i)),
+        Look::Hidden => { sharing::cross_out(&mut pixels, w as usize, crossed); t.set_icon_templated(Some(Image::new_owned(pixels, w, h))) }
+        // A template icon can't have a color
+        Look::Exposed => { sharing::redden(&mut pixels); t.set_icon(Some(Image::new_owned(pixels, w, h))) }
+    };
+}
+
 pub fn refresh_tray(app: &AppHandle) {
     let s = shared(app).settings();
     let Some(t) = app.tray_by_id(TRAY) else { return };
-    if let Ok(i) = icon(s.paused) { let _ = t.set_icon_templated(Some(i)); }
+    draw_tray(app, 1.0);
     if let Ok(m) = tray_menu(app, s.paused) { let _ = t.set_menu(Some(m)); }
     let _ = t.set_visible(s.tray);
 }

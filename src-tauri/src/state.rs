@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -10,6 +11,7 @@ use clipekho_core::{Error, Key};
 use clipekho_platform::{self as os, Board};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::log;
 use crate::panel::{Glide, Grip};
 
 pub struct Shared {
@@ -24,6 +26,8 @@ pub struct Shared {
     pub dragging: AtomicBool,
     pub resizing: Mutex<Option<Grip>>,
     pub menu_open: AtomicBool,
+    /// Another program is sharing or recording the screen
+    pub screen_shared: AtomicBool,
     pub glide: Mutex<Glide>,
 }
 
@@ -36,6 +40,12 @@ pub fn shared(app: &AppHandle) -> State<'_, Shared> { app.state::<Shared>() }
 
 pub fn home(app: &AppHandle) -> String { app.path().home_dir().map(|p| p.display().to_string()).unwrap_or_default() }
 
+pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let mut dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    if cfg!(debug_assertions) { dir.push("dev"); }
+    Ok(dir)
+}
+
 /// Debug builds can use a private clipboard, so testing leaves the real one alone.
 pub fn board() -> Board {
     #[cfg(all(debug_assertions, target_os = "macos"))]
@@ -45,8 +55,7 @@ pub fn board() -> Board {
 
 impl Shared {
     pub fn open(app: &AppHandle) -> Result<Self, String> {
-        let mut dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-        if cfg!(debug_assertions) { dir.push("dev"); }
+        let dir = data_dir(app)?;
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         // The key is copied first. Without it a moved history could not be read.
         let mut old = app.path().data_dir().map_err(|e| e.to_string())?.join(OLD_ID);
@@ -62,14 +71,14 @@ impl Shared {
         }
         let db = dir.join("history.db");
         let key = key(app, &dir, db.exists())?;
-        let history = History::open(&db, &key).map_err(|e| match e {
+        let history = History::open(&db, &key).inspect_err(|e| log::failed("history_failed", e)).map_err(|e| match e {
             Error::WrongKey => "The stored encryption key doesn't match this history. Nothing was changed.".into(),
             e => e.to_string(),
         })?;
         let filter = Filter::new(&history.settings().exclusions, &home(app)).map_err(|e| e.to_string())?;
         Ok(Self {
             history: Mutex::new(history), filter: Mutex::new(filter), target: Mutex::new(None), own: AtomicI64::new(-1),
-            has_new: AtomicBool::new(true), dragging: AtomicBool::new(false), resizing: Mutex::new(None), menu_open: AtomicBool::new(false), glide: Mutex::default(),
+            has_new: AtomicBool::new(true), dragging: AtomicBool::new(false), resizing: Mutex::new(None), menu_open: AtomicBool::new(false), screen_shared: AtomicBool::new(false), glide: Mutex::default(),
         })
     }
 

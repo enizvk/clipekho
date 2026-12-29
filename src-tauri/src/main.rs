@@ -5,9 +5,11 @@ mod commands;
 mod editor;
 mod images;
 mod keys;
+mod log;
 mod menu;
 mod panel;
 mod paste;
+mod sharing;
 mod state;
 mod update;
 mod windows;
@@ -35,9 +37,11 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let app = app.handle().clone();
+            log::start(&app);
             match Shared::open(&app) {
-                Ok(s) => { app.manage(s); }
+                Ok(s) => { log::settings(&s.settings()); app.manage(s); }
                 Err(e) => {
+                    log::note("could_not_start", &[]);
                     let a = app.clone();
                     app.dialog().message(e).title("Clipekho can't open its history").kind(MessageDialogKind::Error).show(move |_| a.exit(1));
                     return Ok(());
@@ -49,11 +53,14 @@ fn main() {
             menu::tray(&app)?;
             let failed = keys::register(&app).err();
             if let Some(why) = &failed {
+                log::note("shortcut_failed", &[]);
                 // Without the shortcut the icon is the only way in
                 menu::show_tray(&app, true);
                 windows::toast(&app, why);
             }
             capture::start(&app);
+            let a = app.clone();
+            std::thread::spawn(move || sharing::watch(&a));
             update::watch(app.clone());
             #[cfg(debug_assertions)]
             if std::env::var_os("CLIPEKHO_SHOW").is_some() { panel::show(&app); }
@@ -72,7 +79,7 @@ fn main() {
         .expect("the app must start");
 
     app.run(|app, e| match e {
-        RunEvent::Exit => editor::clear(&editor::folder(app)),
+        RunEvent::Exit => { log::note("stopped", &[]); editor::clear(&editor::folder(app)); }
         // Closing the last window must not stop the capture
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         #[cfg(target_os = "macos")]

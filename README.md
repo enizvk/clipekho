@@ -15,16 +15,16 @@ macOS and Windows · no account, no tracking · free and open source
 </div>
 
 > [!NOTE]
-> Clipekho is only tested on macOS so far. The Windows version builds and passes its automated tests, but nobody has tried it on a real Windows computer yet. If you do, please [report what you find](https://github.com/enizvk/clipekho/issues).
+> Clipekho is in beta, and only tested on macOS so far. The Windows version builds and passes its automated tests, but nobody has tried it on a real Windows computer yet. If you do, please [report what you find](https://github.com/enizvk/clipekho/issues).
 
 ## Private by default
 
 - **Your clips stay on your computer.** There is no account, no sync, no tracking and no ads.
 - **Every clip is encrypted** with XChaCha20-Poly1305. The key stays in the macOS Keychain or Windows Credential Manager.
-- **Secrets are hidden for you.** Common keys, tokens and card numbers are masked, then deleted after 10 minutes unless you change that.
+- **Secrets are hidden for you.** Common keys, tokens and card numbers are replaced with dots, then deleted after 10 minutes unless you change that.
 - **Password managers are respected.** Clips they mark as private are skipped, or for some of them saved masked.
 - **Long text can be opened in your editor.** This writes an unencrypted temporary copy that only your account can read. Clipekho deletes it when it quits.
-- **Hidden during screen sharing.** Clipekho also stays out of recordings and screenshots. You can turn this off. Your system may not stop every app.
+- **Hidden during screen sharing.** Clipekho also stays out of recordings and screenshots. You can turn this off. Your system may not stop every app. On a Mac, the menu bar icon is crossed out while you share, and red if others can see Clipekho.
 - **Text in images is read on your computer** by macOS or Windows. Known secrets are left out before it is stored.
 - **One network use:** checking GitHub for updates and downloading them. You can set it to run only when you ask.
 - **Open source,** so you can check all of this yourself.
@@ -62,7 +62,8 @@ What it can't do: it does not protect against malware running as your user, and 
 - Preview pane for text, images and Markdown or code files
 - File type icons, image thumbnails and source app icons
 - Light, dark or system theme, in your system accent color
-- Adjustable font size, interface size and panel size
+- Frosted glass panel with adjustable opacity
+- Your choice of font, with adjustable font size, interface size and panel size
 - Smooth motion that respects the reduce-motion setting
 
 **Window and settings**
@@ -80,6 +81,14 @@ Get the latest version from [Releases](https://github.com/enizvk/clipekho/releas
 - **Windows x64:** the `-setup.exe` file. Not tested on a real computer yet.
 
 The builds are not signed by Apple or Microsoft, so your system warns you or blocks the first start. Some antivirus tools may flag the app. On macOS, direct paste needs Accessibility access, and macOS may ask for Keychain access again after an update. The Windows shortcut is <kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd>.
+
+### Report a problem
+
+1. Turn on **Settings > General > Keep a log**, then make the problem happen again.
+2. Click **Save a copy…** and turn the log off.
+3. Open an [issue](https://github.com/enizvk/clipekho/issues) and attach the file.
+
+The log is off by default and stays on your computer. It holds what happened and when, the type and rough size of a clip, and a few of your settings. It never holds clips, passwords, searches, file names or app names.
 
 ### Build from source
 
@@ -106,7 +115,7 @@ Bug reports, ideas and pull requests are welcome.
 
 ## Releasing
 
-Set the same version in `src-tauri/tauri.conf.json` and `Cargo.toml`, then push a `v` tag such as `v1.0.0`. The release workflow builds macOS and Windows and creates a draft release. Publish the draft to offer the update.
+Set the same version in `src-tauri/tauri.conf.json` and `Cargo.toml`, then push a `v` tag such as `v1.0.0-beta.1`. The release workflow builds macOS and Windows and creates a draft release. Publish the draft to offer the update.
 
 It needs the update signing key in the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
 

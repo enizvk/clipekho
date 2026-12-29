@@ -6,7 +6,7 @@ export interface Press { key: string; code: string; metaKey: boolean; ctrlKey: b
 export const ACTIONS: Record<string, [name: string, global?: true]> = {
   open: ['Open Clipekho', true], reset: ['Reset view'],
   plainLast: ['Paste newest clip as plain text', true], pause: ['Pause or resume capture', true], empty: ['Empty the system clipboard', true],
-  prev: ['Previous list'], next: ['Next list'], filter: ['Filter by type'], pin: ['Pin or unpin clip'], menu: ['Clip menu'], safe: ['Paste safely'],
+  prev: ['Previous list'], next: ['Next list'], filter: ['Filter by type'], pin: ['Pin or unpin clip'], menu: ['Clip menu'], safe: ['Paste safely'], peek: ['Reveal or hide secret'],
   title: ['Add title'], edit: ['Edit text'], save: ['Save to file'], del: ['Delete clip'],
   style: ['Switch cards and list'], dense: ['Switch condensed'], ontop: ['Keep on top'], settings: ['Settings'], clear: ['Clear history'],
 };

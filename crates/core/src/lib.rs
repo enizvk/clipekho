@@ -8,6 +8,7 @@ pub mod history;
 pub mod images;
 pub mod openers;
 pub mod place;
+pub mod log;
 pub mod redact;
 pub mod rules;
 pub mod settings;
@@ -45,6 +46,14 @@ pub enum Error {
     #[error("The history could not be read or written: {0}")]
     Db(#[from] rusqlite::Error),
 }
+impl Error {
+    /// For the log, which must not get the message
+    pub fn code(&self) -> &'static str {
+        match self { Self::WrongKey => "wrong_key", Self::Damaged => "damaged", Self::Missing => "missing", Self::Invalid(_) => "invalid", Self::Db(_) => "database" }
+    }
+    /// The SQLite code, or 0
+    pub fn number(&self) -> u64 { match self { Self::Db(rusqlite::Error::SqliteFailure(e, _)) => e.extended_code.get() as u64, _ => 0 } }
+}
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -56,6 +65,10 @@ pub enum Kind {
     Color,
     Image,
     File,
+}
+
+impl Kind {
+    pub fn name(self) -> &'static str { match self { Self::Text => "text", Self::Link => "link", Self::Color => "color", Self::Image => "image", Self::File => "file" } }
 }
 
 /// Full clip content. Only loaded for paste, copy and preview.
@@ -83,7 +96,7 @@ impl Payload {
 pub struct Meta {
     pub id: i64,
     pub kind: Kind,
-    /// Shortened for long clips, empty for secrets
+    /// Shortened for long clips. Has dots for secrets, or is empty when all of it is hidden.
     pub text: String,
     pub title: Option<String>,
     /// What kind of secret this is, such as "AWS access key"

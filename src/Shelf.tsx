@@ -120,8 +120,8 @@ export function Shelf({ start }: { start: Start }) {
   const openClipMenu = async (c: Row) => {
     setSel(c.id); live.current.sel = c.id;
     const file = c.kind === 'file', text = !file && c.kind !== 'image';
-    const [target, openers, safe] = await Promise.all([api.target(), file ? api.openers(c.id).catch(() => null) : null, text ? api.safeText(c.id).catch(() => null) : null]);
-    openMenu(clipMenu(c, s, lists, target, os, openers, safe?.count));
+    const [openers, safe] = await Promise.all([file ? api.openers(c.id).catch(() => null) : null, text ? api.safeText(c.id).catch(() => null) : null]);
+    openMenu(clipMenu(c, s, lists, os, openers, safe?.count));
   };
 
   const run = (id: string) => {
@@ -137,6 +137,8 @@ export function Shelf({ start }: { start: Start }) {
     if (general[what!]) return general[what!]!();
     if (!c) return;
     ({
+      // The preview has more room, so it goes first
+      peek: () => (document.querySelector<HTMLElement>('.shelf .reveal') ?? document.querySelector<HTMLElement>('.shelf [aria-selected="true"] .peek'))?.click(),
       paste: () => void api.paste(c.id, arg ? arg === 'plain' : plain).catch(fail), copy: () => void api.copy(c.id, arg ? arg === 'plain' : plain).catch(fail),
       safe: () => void api.pasteSafe(c.id).catch(fail), imagetext: () => void api.copyImageText(c.id).catch(fail),
       open: () => void api.openLink(c.id).catch(fail), reveal: () => void api.reveal(c.id).catch(fail), with: () => void api.openWith(c.id, id.slice('with:'.length)).catch(fail), save: () => { if (c.kind !== 'file' && !c.secret) void api.saveFile(c.id).catch(fail); },
@@ -205,7 +207,7 @@ export function Shelf({ start }: { start: Start }) {
   const filterName = KINDS.find(([k]) => k === kind)?.[1];
   const hints: [string | undefined, string][] = [
     ['enter', 'Paste'], [`${s.formatKey}+enter`, s.pasteAs === 'plain' ? 'Original' : 'Plain text'], [' ', 'Preview'], [s.keys.reset, 'Reset view'],
-    [s.keys.pin, 'Pin'], [s.keys.menu, 'Menu'], [s.keys.del, 'Delete'],
+    [current?.secret ? s.keys.peek : undefined, 'Reveal'], [s.keys.pin, 'Pin'], [s.keys.menu, 'Menu'], [s.keys.del, 'Delete'],
   ];
   const nodes = (rows: Row[], from: number) => rows.map((c, i) => {
     const n = from + i, list = lists.find(l => l.id === c.list), num = n < 9 ? n + 1 : undefined, on = c.id === current?.id;
@@ -221,7 +223,7 @@ export function Shelf({ start }: { start: Start }) {
   });
 
   const top = s.pinsAt === 'top';
-  return <section className={`shelf ${entering ? 'entering' : ''} ${held ? 'mod' : ''}`} style={vars({ '--more': `${s.fontSize - BASE}px`, '--row': `${rowHeight(s.fontSize, s.dense)}px` })} data-open="true" data-pins={s.pinsAt} data-line={s.pinLine} data-style={s.style} data-dense={s.dense} data-preview={previewing} data-tabs={lists.length > 0} aria-label="Clipboard history">
+  return <section className={`shelf ${entering ? 'entering' : ''} ${held ? 'mod' : ''}`} style={vars({ '--more': `${s.fontSize - BASE}px`, '--row': `${rowHeight(s.fontSize, s.dense)}px`, '--opacity': `${s.frosted ? s.opacity : 100}%`, ...(s.font && { '--font': `"${s.font}", system-ui, sans-serif` }) })} data-open="true" data-frosted={s.frosted} data-pins={s.pinsAt} data-line={s.pinLine} data-style={s.style} data-dense={s.dense} data-preview={previewing} data-tabs={lists.length > 0} aria-label="Clipboard history">
     <div className="bar" onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('button, .find')) { e.preventDefault(); void api.drag(); } }}>
       <div className="find">
         <label className="search"><Ico n="search" /><input ref={search} value={text} onChange={e => setText(e.target.value)} placeholder="Search" aria-label="Search clips" autoComplete="off" spellCheck={false} autoFocus /><span className="tip">Hold {show(s.quickKey, os)} for shortcuts</span></label>

@@ -9,6 +9,7 @@ use clipekho_platform as os;
 use tauri::utils::config::WindowEffectsConfig;
 use tauri::window::{Effect, EffectState};
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri_plugin_dialog::FileDialogBuilder;
 
 use crate::state::{now, shared};
 
@@ -111,7 +112,8 @@ pub fn show(app: &AppHandle) {
         arrange(app, &s, s.open_at, last(&s), false);
         let reset = s.on_open == OnOpen::Always || (s.on_open == OnOpen::New && fresh);
         let _ = w.emit("open", serde_json::json!({ "reset": reset, "accent": os::accent() }));
-        let _ = w.show();
+        let shown = w.show().is_ok();
+        crate::log::note("panel_opened", &[("ok", shown.into())]);
     }
     let _ = w.set_focus();
 }
@@ -124,6 +126,16 @@ fn remember_target(app: &AppHandle) {
 
 pub fn hide(app: &AppHandle) {
     if let Some(w) = window(app) { let _ = w.hide(); }
+}
+
+/// Keeps the panel open until this is dropped
+pub struct Stay(AppHandle);
+impl Drop for Stay { fn drop(&mut self) { shared(&self.0).menu_open.store(false, Relaxed); } }
+
+/// A file window opens on top of the panel. It would be invisible if the panel was hidden first.
+pub fn attach(app: &AppHandle, dialog: FileDialogBuilder<tauri::Wry>) -> (FileDialogBuilder<tauri::Wry>, Stay) {
+    shared(app).menu_open.store(true, Relaxed);
+    (match window(app) { Some(w) => dialog.set_parent(&w), None => dialog }, Stay(app.clone()))
 }
 
 pub fn blurred(app: &AppHandle) {

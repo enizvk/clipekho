@@ -113,3 +113,24 @@ fn decode(bytes: Vec<u8>) -> Option<DynamicImage> {
     img.apply_orientation(turn);
     Some(img)
 }
+
+/// Suggests a file name from the first words of a text. It works on macOS and Windows.
+pub fn new_name(text: &str) -> String {
+    const LONGEST: usize = 40;
+    let clean = |line: &str| {
+        // A huge first line only needs its start
+        let line: String = line.chars().take(200).map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+        line.split_whitespace().collect::<Vec<_>>().join(" ").trim_matches(['.', ' ']).to_string()
+    };
+    let mut name = text.lines().take(100).map(clean).find(|n| !n.is_empty()).unwrap_or_else(|| "Text".into());
+    if let Some((end, _)) = name.char_indices().nth(LONGEST) {
+        // Prefer to stop between words
+        let end = if name[end..].starts_with(' ') { end } else { name[..end].rfind(' ').unwrap_or(end) };
+        name.truncate(end);
+    }
+    // Windows refuses these names, whatever the ending is
+    let upper = name.split('.').next().unwrap_or_default().trim().to_uppercase();
+    let numbered = |p| upper.strip_prefix(p).is_some_and(|n| n.len() == 1 && n != "0" && n.chars().all(|c| c.is_ascii_digit()));
+    if ["CON", "PRN", "AUX", "NUL"].contains(&upper.as_str()) || numbered("COM") || numbered("LPT") { name.insert_str(upper.len(), " text"); }
+    name.trim_end_matches(['.', ' ']).to_string() + ".txt"
+}

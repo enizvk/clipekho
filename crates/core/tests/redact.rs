@@ -1,4 +1,4 @@
-use clipekho_core::redact::redact;
+use clipekho_core::redact::{masked, redact};
 
 fn safe(t: &str) -> String { redact(t).0 }
 
@@ -47,4 +47,33 @@ fn a_hidden_clip_never_comes_out_unchanged() {
     assert_eq!(add("correct horse battery", Some("com.1password.1password"), 1), ("[PASSWORD]".into(), 1));
     assert_eq!(add("key AKIAIOSFODNN7EXAMPLE", None, 2), ("key [API KEY]".into(), 1));
     assert_eq!(add("hello", None, 3), ("hello".into(), 0));
+}
+
+#[test]
+fn only_the_value_is_dotted_when_there_is_text_around_it() {
+    assert_eq!(masked("Authorization: Bearer abc123def456"), "Authorization: Bearer ••••••••");
+    assert_eq!(masked("DB_HOST=db.example.com\nDB_PASSWORD=test12345"), "DB_HOST=db.example.com\nDB_PASSWORD=••••••••");
+    assert_eq!(masked("postgres://admin:hunter22@db.example.com/shop"), "postgres://admin:••••••••@db.example.com/shop");
+    assert_eq!(masked("password: a-very-long-one-1234567890").chars().filter(|c| *c == '•').count(), 8, "the length says nothing");
+}
+
+#[test]
+fn everything_is_hidden_when_the_place_is_unclear() {
+    for text in ["AKIAIOSFODNN7EXAMPLE", " \"AKIAIOSFODNN7EXAMPLE\";\n", "correct horse battery"] { assert_eq!(masked(text), "", "{text}"); }
+    assert_eq!(masked(&format!("password: hunter2222 {}", "x".repeat(100_000))), "", "too long to check quickly");
+}
+
+#[test]
+fn a_1password_clip_shows_nothing_and_the_visible_words_can_be_searched() {
+    use clipekho_core::history::{Captured, History, Query};
+    use clipekho_core::{Key, Payload};
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = History::open(&dir.path().join("t.db"), &Key::from([7; 32])).unwrap();
+    for (i, (text, app)) in [("note password: hunter2222", Some("com.1password.1password")), ("staging key AKIAIOSFODNN7EXAMPLE", None)].into_iter().enumerate() {
+        h.add(Captured { payload: Payload { text: Some(text.into()), ..Default::default() }, app_id: app.map(Into::into), ..Default::default() }, i as i64).unwrap();
+    }
+    let texts = |q: &str| h.query(&Query { text: q.into(), ..Default::default() }).iter().map(|m| m.text.clone()).collect::<Vec<_>>();
+    assert_eq!(texts(""), ["staging key ••••••••", ""]);
+    assert_eq!(texts("staging"), ["staging key ••••••••"]);
+    assert!(texts("hunter2222").is_empty() && texts("AKIAIOSFODNN7").is_empty());
 }

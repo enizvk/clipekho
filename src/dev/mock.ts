@@ -6,7 +6,7 @@ import type { MenuItem, Range, Row, Settings, Start } from '../api';
 
 const NOW = Date.now(), MIN = 60_000;
 export const defaults: Settings = {
-  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, fontSize: 15, onTop: false, onOpen: 'new', fuzzy: true, hideFromCapture: true,
+  style: 'list', dense: false, preview: false, openAt: 'last', lastList: null, lastCards: null, cardsWidth: null, listWidth: null, previewWidth: null, listHeight: null, appIcons: true, fileIcons: true, pinsAt: 'top', pinLine: true, theme: 'system', scale: 100, font: '', fontSize: 15, onTop: false, onOpen: 'new', fuzzy: true, hideFromCapture: true, frosted: true, opacity: 50,
   direct: true, pasteAs: 'original', interval: 250, login: false, tray: true, paused: false, keys: { open: 'mod+shift+v', reset: 'mod+r' }, quickKey: 'mod', formatKey: 'shift',
   keep: { n: 90, unit: 'days' }, max: 5000, secrets: 'minutes', secretsMinutes: 10, formats: {}, updates: 'auto',
   exclusions: { apps: [{ id: 'com.1password.1password', name: '1Password', on: false }], files: [], kinds: [], content: [], other: { concealed: true, transient: true, blank: true, remote: false, min: 0, max: 200 } },
@@ -22,6 +22,7 @@ export const sample = (): Row[] => [
   row(4, 11, { kind: 'color', text: '#FF6650', app: 'Figma', list: 2 }),
   row(5, 18, { code: true, text: 'export function debounce(fn, ms) {\n  let timer;\n  return () => {};\n}', app: 'Code', list: 1 }),
   row(6, 2, { secret: 'AWS access key', expires: NOW + 8 * MIN, app: 'Terminal' }),
+  row(15, 3, { secret: 'Authorization header', text: 'Authorization: Bearer ••••••••', expires: NOW + 7 * MIN, app: 'Code' }),
   row(7, 31, { kind: 'file', text: 'Q1 roadmap.pdf', files: ['/Users/me/Q1 roadmap.pdf'], app: 'Finder' }),
   row(8, 44, { rich: true, text: 'The shelf should feel instant. It opens on the shortcut and takes the first keystroke as a search.' }),
   row(9, 125, { code: true, pinned: true, text: 'git log --oneline --graph --decorate -20', app: 'Terminal' }),
@@ -52,12 +53,13 @@ export function install(os: Start['os'] = 'mac') {
   let lists = [{ id: 1, name: 'Snippets', color: '#3fa7d6' }, { id: 2, name: 'Brand', color: '#4fb286' }];
   const inside = (r: Range) => clips.filter(c => c.at >= r.from && c.at < r.to && (r.kept || !(c.pinned || c.list)));
   const edit = (id: unknown, f: (c: Row) => void) => { clips = clips.map(c => { if (c.id !== id) return c; const n = { ...c }; f(n); return n; }); void emit('clips'); };
+  let log = { on: false, size: 0 };
   mockWindows('shelf');
   mockIPC((cmd, raw) => {
     const a = (raw ?? {}) as Record<string, any>;
     calls.push({ cmd, args: a });
     switch (cmd) {
-      case 'start': return { settings, defaults, lists, os, version: '1.0.0', accent: null, canPaste, damaged: 0 } satisfies Start;
+      case 'start': return { settings, defaults, lists, os, version: '1.0.0', accent: null, canPaste, noGlass: false, damaged: 0 } satisfies Start;
       case 'query': {
         const words = a.query.text.toLowerCase().split(/\s+/).filter(Boolean);
         const hits = clips.filter(c => (a.query.list === null || c.list === a.query.list) && (!a.query.kind || c.kind === a.query.kind || (a.query.kind === 'image' && c.files.some(isPicture))) && words.every((w: string) => `${c.title} ${c.secret} ${c.text} ${c.app} ${c.hasText ? IMAGE.join('') : ''}`.toLowerCase().includes(w)));
@@ -65,9 +67,8 @@ export function install(os: Start['os'] = 'mac') {
         const rest = hits.filter(c => !c.pinned);
         return { pins: hits.filter(c => c.pinned), clips: rest.slice(a.offset, a.offset + a.limit), total: rest.length };
       }
-      case 'full_text': case 'edit_source': return clips.find(c => c.id === a.id)?.text || 'AKIAIOSFODNN7EXAMPLE';
+      case 'full_text': case 'edit_source': return clips.find(c => c.id === a.id)?.text.replace('••••••••', 'abc123def456') || 'AKIAIOSFODNN7EXAMPLE';
       case 'file_look': { const f = clips.find(c => c.id === a.id)?.files[0] ?? ''; return /\.jpg$/.test(f) ? { kind: 'image', text: null } : /\.(md|cs)$/.test(f) ? { kind: 'text', text: '# Hello\n\nSome notes.' } : { kind: 'other', text: null }; }
-      case 'target': return 'Notes';
       case 'safe_text': { const c = clips.find(c => c.id === a.id)!; return c.secret ? { text: 'AWS_ACCESS_KEY_ID=[API KEY]', count: 1 } : { text: c.text, count: 0 }; }
       case 'openers': { const app = (name: string) => ({ path: `/Applications/${name}.app`, name }); return { last: app('Preview'), default: app('Preview'), others: [app('Google Chrome'), app('Visual Studio Code')] }; }
       case 'lists': return lists;
@@ -84,6 +85,11 @@ export function install(os: Start['os'] = 'mac') {
       case 'set_settings': settings = a.settings; void emit('settings', settings); return 0;
       case 'tidy_pattern': if (/^[*?.\s]*$/.test(a.pattern)) throw 'This matches everything. Make it more specific.'; return /[*.]/.test(a.pattern) ? a.pattern.trim() : `*.${a.pattern.trim()}`;
       case 'which_pattern': return a.patterns.find((p: string) => a.name.toLowerCase().endsWith(p.toLowerCase().replace('*', ''))) ?? null;
+      case 'masked_text': return clips.find(c => c.id === a.id)?.text;
+      case 'log_state': return log;
+      case 'log_turn': return log = { on: a.on, size: Math.max(log.size, 2100) };
+      case 'log_delete': return log = { ...log, size: 0 };
+      case 'fonts': return ['Arial', 'Avenir Next', 'Georgia', 'Menlo'];
       case 'running_apps': return [{ id: 'com.apple.Safari', name: 'Safari' }];
       case 'read_settings_file': return file;
       case 'show_menu': menu = a.items; return;

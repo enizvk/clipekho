@@ -1,4 +1,8 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke as call } from '@tauri-apps/api/core';
+
+/** Failed calls go to the troubleshooting log, by name only */
+const invoke = <T,>(command: string, args?: Record<string, unknown>) =>
+  call<T>(command, args).catch((e: unknown) => { void call('log_failure', { command }).catch(() => {}); throw e; });
 
 export type Os = 'mac' | 'windows';
 export type Kind = 'text' | 'link' | 'image' | 'color' | 'file';
@@ -23,12 +27,12 @@ export interface Exclusions {
 export interface Settings {
   style: 'cards' | 'list'; dense: boolean; preview: boolean; openAt: string; lastList: [number, number] | null; lastCards: [number, number] | null; cardsWidth: number | null; listWidth: number | null; previewWidth: number | null; listHeight: number | null;
   appIcons: boolean; fileIcons: boolean;
-  pinsAt: 'top' | 'bottom'; pinLine: boolean; theme: 'system' | 'light' | 'dark'; scale: number; fontSize: number; onTop: boolean; onOpen: 'new' | 'always' | 'keep'; fuzzy: boolean; hideFromCapture: boolean;
+  pinsAt: 'top' | 'bottom'; pinLine: boolean; theme: 'system' | 'light' | 'dark'; scale: number; font: string; fontSize: number; onTop: boolean; onOpen: 'new' | 'always' | 'keep'; fuzzy: boolean; hideFromCapture: boolean; frosted: boolean; opacity: number;
   direct: boolean; pasteAs: 'original' | 'plain'; interval: number; login: boolean; tray: boolean; paused: boolean;
   keys: Record<string, string>; quickKey: Hold; formatKey: Hold; keep: { n: number; unit: Unit } | null; max: number;
   secrets: 'one' | 'two' | 'three' | 'five' | 'minutes' | 'hour' | 'custom' | 'never'; secretsMinutes: number; formats: Record<string, 'off' | 'mask' | 'skip'>; updates: 'off' | 'ask' | 'auto'; exclusions: Exclusions;
 }
-export interface Start { settings: Settings; defaults: Settings; lists: List[]; os: Os; version: string; accent: string | null; canPaste: boolean; damaged: number }
+export interface Start { settings: Settings; defaults: Settings; lists: List[]; os: Os; version: string; accent: string | null; canPaste: boolean; noGlass: boolean; damaged: number }
 export interface Query { text: string; list: number | null; kind: Kind | null }
 export interface FileLook { kind: 'image' | 'text' | 'folder' | 'missing' | 'other'; text: string | null }
 export interface Page { pins: Row[]; clips: Row[]; total: number }
@@ -38,7 +42,9 @@ export interface Openers { last: Opener | null; default: Opener | null; others: 
 /** Text with its secrets replaced, and how many there were */
 export interface Safe { text: string; count: number }
 /** No text means a line */
-export interface MenuItem { id?: string; text?: string; checked?: boolean; key?: string; items?: MenuItem[] }
+export interface MenuItem { id?: string; text?: string; icon?: string; checked?: boolean; key?: string; items?: MenuItem[] }
+
+export interface LogState { on: boolean; size: number }
 
 export type Site = 'repo' | 'sponsor';
 
@@ -55,7 +61,6 @@ export const api = {
   safeText: (id: number) => invoke<Safe>('safe_text', { id }),
   pasteSafe: (id: number) => invoke('paste_safe', { id }),
   copyImageText: (id: number) => invoke('copy_image_text', { id }),
-  target: () => invoke<string | null>('target'),
   togglePin: (id: number) => invoke('toggle_pin', { id }),
   setTitle: (id: number, title: string) => invoke('set_title', { id, title }),
   editText: (id: number, text: string) => invoke('edit_text', { id, text }),
@@ -72,6 +77,13 @@ export const api = {
   recording: (on: boolean) => invoke('recording', { on }),
   tidyPattern: (pattern: string) => invoke<string>('tidy_pattern', { pattern }),
   whichPattern: (patterns: string[], name: string) => invoke<string | null>('which_pattern', { patterns, name }),
+  maskedText: (id: number) => invoke<string>('masked_text', { id }),
+  logState: () => invoke<LogState>('log_state'),
+  logTurn: (on: boolean) => invoke<LogState>('log_turn', { on }),
+  logSave: () => invoke<void>('log_save'),
+  logDelete: () => invoke<LogState>('log_delete'),
+  logUiError: (line: number, column: number) => invoke<void>('log_ui_error', { line, column }),
+  fonts: () => invoke<string[]>('fonts'),
   runningApps: () => invoke<{ id: string; name: string }[]>('running_apps'),
   menu: (items: MenuItem[]) => invoke('show_menu', { items }),
   drag: () => invoke('drag'),

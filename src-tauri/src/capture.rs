@@ -6,10 +6,11 @@ use std::time::{Duration, Instant};
 use clipekho_core::files::pictures;
 use clipekho_core::history::{Captured, kind_of, prepare};
 use clipekho_core::rules::Peek;
-use clipekho_core::Payload;
+use clipekho_core::{Payload, log::size};
 use clipekho_platform as os;
 use tauri::{AppHandle, Manager};
 
+use crate::log;
 use crate::state::{board, clips_changed, now, shared};
 use crate::panel;
 
@@ -52,8 +53,8 @@ pub fn start(app: &AppHandle) {
                 swept = Instant::now();
                 match shared(&a).history().expire(now()) {
                     Ok(0) => {}
-                    Ok(_) => clips_changed(&a),
-                    Err(e) => eprintln!("cleanup failed: {e}"),
+                    Ok(n) => { log::note("clips_expired", &[("count", (n as u64).into())]); clips_changed(&a); }
+                    Err(e) => { eprintln!("cleanup failed: {e}"); log::failed("cleanup_failed", &e); }
                 }
             }
         }
@@ -78,13 +79,15 @@ fn read_images(app: &AppHandle) {
 
 fn look(app: &AppHandle, change: i64, send: &Sender<Captured>) {
     let s = shared(app);
-    if s.own.load(Relaxed) == change || s.settings().paused { return; }
+    if s.own.load(Relaxed) == change { return; }
+    let skip = |why: &'static str| log::note("copy_skipped", &[("why", why.into())]);
+    if s.settings().paused { return skip("paused"); }
     let b = board();
     let front = os::front_app();
     let info = b.info();
     let formats = info.formats.clone();
     let peek = Peek { app: front.as_ref().map(|a| a.id.clone()), formats: info.formats, concealed: info.concealed, transient: info.transient, remote: info.remote };
-    if s.filter.lock().is_ok_and(|f| f.skips_peek(&peek)) { return; }
+    if s.filter.lock().is_ok_and(|f| f.skips_peek(&peek)) { return skip("app_or_mark"); }
     let c = b.read();
     let payload = Payload { text: c.text, html: c.html, rtf: c.rtf, image: c.image, files: c.files };
     let _ = send.send(Captured { payload, app: front.as_ref().map(|a| a.name.clone()), app_id: front.map(|a| a.id), source: c.source, formats });
@@ -92,18 +95,20 @@ fn look(app: &AppHandle, change: i64, send: &Sender<Captured>) {
 
 fn save(app: &AppHandle, c: Captured) {
     let s = shared(app);
-    if s.filter.lock().is_ok_and(|f| f.skips(kind_of(&c.payload), &c.payload)) { return; }
-    let Some(ready) = prepare(c, now()) else { return };
+    if s.filter.lock().is_ok_and(|f| f.skips(kind_of(&c.payload), &c.payload)) { return log::note("copy_skipped", &[("why", "rule".into())]); }
+    let (kind, bytes, began) = (kind_of(&c.payload), c.payload.size() as u64, Instant::now());
+    let Some(ready) = prepare(c, now()) else { return log::note("copy_skipped", &[("why", "empty".into())]) };
     let added = s.history().add_ready(ready, now());
     match added {
         Ok(Some(_)) => {
             let open = app.get_webview_window(panel::LABEL).is_some_and(|w| w.is_visible().unwrap_or(false));
             if !open { s.has_new.store(true, Relaxed); }
+            log::note("clip_saved", &[("kind", kind.name().into()), ("size", size(bytes).into()), ("ms", (began.elapsed().as_millis() as u64).into())]);
             clips_changed(app);
         }
-        Ok(None) => {}
+        Ok(None) => log::note("copy_skipped", &[("why", "never_save".into())]),
         // Never log the content
-        Err(e) => eprintln!("could not save a clip: {e}"),
+        Err(e) => { eprintln!("could not save a clip: {e}"); log::failed("save_failed", &e); }
     }
 }
 

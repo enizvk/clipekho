@@ -1,3 +1,4 @@
+use core_foundation::array::{CFArray, CFArrayRef};
 use core_foundation::base::TCFType;
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
@@ -84,6 +85,22 @@ fn describe(a: &NSRunningApplication) -> Option<App> {
 /// Call on the main thread, macOS only keeps this fresh there
 pub fn front_app() -> Option<App> { describe(&*NSWorkspace::sharedWorkspace().frontmostApplication()?) }
 
+/// Major and minor version of macOS
+pub fn version() -> (u64, u64) {
+    let v = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    (v.majorVersion as u64, v.minorVersion as u64)
+}
+
+/// Installed font families. The ones with a dot are private to the system.
+pub fn fonts() -> Vec<String> {
+    #[link(name = "CoreText", kind = "framework")]
+    unsafe extern "C" { fn CTFontManagerCopyAvailableFontFamilyNames() -> CFArrayRef; }
+    let names: CFArray<CFString> = unsafe { TCFType::wrap_under_create_rule(CTFontManagerCopyAvailableFontFamilyNames()) };
+    let mut all: Vec<String> = names.iter().map(|f| f.to_string()).filter(|f| !f.starts_with('.')).collect();
+    all.sort_by_key(|f| f.to_lowercase());
+    all
+}
+
 /// Apps with a normal window, for the exclusion picker
 pub fn running_apps() -> Vec<App> {
     let mut all: Vec<App> = NSWorkspace::sharedWorkspace().runningApplications().iter()
@@ -155,7 +172,19 @@ pub fn set_frame(window: *mut std::ffi::c_void, x: f64, y: f64, w: f64, h: f64) 
     win.setFrame_display(NSRect::new(NSPoint::new(x, top - y - h), NSSize::new(w, h)), true);
 }
 
+/// macOS draws every blur solid while this is on
+pub fn less_transparency() -> bool { NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency() }
+
 pub fn less_motion() -> bool { NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() }
+
+/// If any program is sharing or recording the screen. Apple has no public call for this, so a missing one means no.
+pub fn screen_shared() -> bool {
+    unsafe extern "C" { fn dlsym(handle: *mut std::ffi::c_void, name: *const std::ffi::c_char) -> *mut std::ffi::c_void; }
+    const ANY_LIBRARY: isize = -2;
+    let f = unsafe { dlsym(ANY_LIBRARY as *mut _, c"CGSIsScreenWatcherPresent".as_ptr()) };
+    if f.is_null() { return false; }
+    unsafe { std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn() -> bool>(f)() }
+}
 
 #[link(name = "ApplicationServices", kind = "framework")]
 unsafe extern "C" {

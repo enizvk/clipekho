@@ -1,6 +1,6 @@
 use std::fs;
 
-use clipekho_core::files::{Look, look, picture, thumb};
+use clipekho_core::files::{self, Look, look, picture, thumb};
 
 fn dir() -> tempfile::TempDir { tempfile::tempdir().unwrap() }
 fn png(w: u32, h: u32) -> Vec<u8> {
@@ -73,4 +73,19 @@ fn only_image_files_are_served_as_pictures() {
     let broken = d.path().join("broken.png");
     fs::write(&broken, "not a picture").unwrap();
     assert!(thumb(&broken).is_none());
+}
+
+#[test]
+fn a_new_file_is_named_after_the_first_words() {
+    for (text, name) in [
+        ("Meeting notes\nShip it on Thursday", "Meeting notes.txt"),
+        ("\n\n   # Plan: a/b \"test\"?\n", "# Plan a b test.txt"),
+        ("..hidden", "hidden.txt"),
+        ("", "Text.txt"),
+        ("///", "Text.txt"),
+        ("CON", "CON text.txt"),
+        ("The quick brown fox jumps over the lazy dog and keeps running", "The quick brown fox jumps over the lazy.txt"),
+        ("Ünïcödé 日本語", "Ünïcödé 日本語.txt"),
+    ] { assert_eq!(files::new_name(text), name, "{text:?}"); }
+    assert_eq!(files::new_name(&"x".repeat(500)).chars().count(), 44, "one long word is cut");
 }

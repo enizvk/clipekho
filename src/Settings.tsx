@@ -302,6 +302,9 @@ function Appearance({ s, save, start }: PageProps) {
         <Line name="App icons" note="Show which app each clip came from.">
           <Switch name="App icons" on={s.appIcons} onChange={appIcons => save({ appIcons })} />
         </Line>
+        <Line name="App names" note="Show the app name under each clip in the list. Rows get taller.">
+          <Switch name="App names" on={s.appNames} onChange={appNames => save({ appNames })} />
+        </Line>
         <Line name="File icons and thumbnails" note="Show the type of each file, and a small picture for images.">
           <Switch name="File icons and thumbnails" on={s.fileIcons} onChange={fileIcons => save({ fileIcons })} />
         </Line>

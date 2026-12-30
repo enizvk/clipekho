@@ -60,6 +60,7 @@ export interface Settings {
   previewWidth: number | null;
   listHeight: number | null;
   appIcons: boolean;
+  appNames: boolean;
   fileIcons: boolean;
   pinsAt: 'top' | 'bottom';
   pinLine: boolean;

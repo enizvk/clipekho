@@ -18,6 +18,7 @@ export const defaults: Settings = {
   previewWidth: null,
   listHeight: null,
   appIcons: true,
+  appNames: false,
   fileIcons: true,
   pinsAt: 'top',
   pinLine: true,

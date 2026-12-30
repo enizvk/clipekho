@@ -5,6 +5,7 @@ import { label, sizeOf, when } from './format';
 import { AppIcon, FileIcon, FileThumb, Ico, vars } from './ui';
 
 type Icons = Pick<Settings, 'appIcons' | 'fileIcons'>;
+type ItemLook = Icons & Pick<Settings, 'appNames'>;
 
 const MASK = '••••••••••••';
 
@@ -378,13 +379,13 @@ export function Foot({
   );
 }
 
-function SecretWhat({ c }: { c: Row }) {
+function SecretWhat({ c, appName }: { c: Row; appName?: string | null }) {
   const { text, eye } = useMasked(c);
   return (
     <>
       <div className="what secret">
         <div>{text}</div>
-        <small>{[c.title, c.secret, c.app].filter(Boolean).join(' · ')}</small>
+        <small>{[c.title, c.secret, appName].filter(Boolean).join(' · ')}</small>
       </div>
       {eye}
     </>
@@ -406,8 +407,9 @@ export function Item({
   n?: number;
   list?: List;
   now: number;
-  icons: Icons;
+  icons: ItemLook;
 }) {
+  const appName = icons.appNames ? c.app : null;
   return (
     <>
       <span
@@ -423,23 +425,21 @@ export function Item({
         )}
       </span>
       {c.secret ? (
-        <SecretWhat key={c.id} c={c} />
+        <SecretWhat key={c.id} c={c} appName={appName} />
       ) : (
         <div className={`what ${c.hit ? 'inside' : ''}`}>
           <div>
             <Found text={label(c)} find={find} />
           </div>
-          <small>
-            {c.hit ? (
-              <>
-                {c.hit[0]}
-                <mark className="found">{c.hit[1]}</mark>
-                {c.hit[2]}
-              </>
-            ) : (
-              c.app
-            )}
-          </small>
+          {c.hit ? (
+            <small>
+              {c.hit[0]}
+              <mark className="found">{c.hit[1]}</mark>
+              {c.hit[2]}
+            </small>
+          ) : (
+            appName && <small>{appName}</small>
+          )}
         </div>
       )}
       <span className="num">{n}</span>

@@ -97,6 +97,8 @@ pub struct Settings {
     pub list_height: Option<f64>,
     /// Show the source app of each clip
     pub app_icons: bool,
+    /// Show the source app name under each clip in the list
+    pub app_names: bool,
     /// Show file type icons and thumbnails
     pub file_icons: bool,
     pub pins_at: PinsAt,
@@ -160,6 +162,7 @@ impl Default for Settings {
             preview_width: None,
             list_height: None,
             app_icons: true,
+            app_names: false,
             file_icons: true,
             pins_at: PinsAt::Top,
             pin_line: true,

@@ -401,7 +401,7 @@ export function Shelf({ start }: { start: Start }) {
       className={`shelf ${entering ? 'entering' : ''} ${held ? 'mod' : ''}`}
       style={vars({
         '--more': `${s.fontSize - BASE}px`,
-        '--row': `${rowHeight(s.fontSize, s.dense)}px`,
+        '--row': `${rowHeight(s.fontSize, s.dense, s.appNames)}px`,
         '--opacity': `${s.frosted ? opacityOf(s, os) : 100}%`,
         ...(s.font && { '--font': `"${s.font}", system-ui, sans-serif` }),
       })}
@@ -411,6 +411,7 @@ export function Shelf({ start }: { start: Start }) {
       data-line={s.pinLine}
       data-style={s.style}
       data-dense={s.dense}
+      data-names={s.appNames}
       data-preview={previewing}
       data-tabs={lists.length > 0}
       aria-label="Clipboard history"
@@ -685,7 +686,7 @@ function Track({ label, className = '', s, rows, from, sel, wide, empty, box, re
   const [room, setRoom] = useState(800);
   const cards = s.style === 'cards';
   // Same numbers as shelf.css: size plus gap
-  const step = cards ? (s.dense ? 178 : 194) : rowHeight(s.fontSize, s.dense) + 1,
+  const step = cards ? (s.dense ? 178 : 194) : rowHeight(s.fontSize, s.dense, s.appNames) + 1,
     gap = cards ? 10 : 1;
   const [a, b] = windowOf(scroll, room, step, rows.length);
 

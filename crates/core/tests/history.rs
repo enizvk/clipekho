@@ -296,6 +296,13 @@ fn settings_survive_a_restart() {
 }
 
 #[test]
+fn app_names_are_off_unless_switched_on() {
+    assert!(!Settings::default().app_names);
+    let old: Settings = serde_json::from_str("{}").unwrap();
+    assert!(!old.app_names);
+}
+
+#[test]
 fn a_deleted_clip_can_come_back_for_a_moment() {
     let mut b = new();
     let id = b.h.add(cap("one"), NOW).unwrap().unwrap();

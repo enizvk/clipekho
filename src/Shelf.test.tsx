@@ -205,17 +205,36 @@ describe('shelf', () => {
   });
 });
 
+describe('app names', () => {
+  const small = () => document.querySelector('.item .what small')?.textContent;
+  it('shows the app name under a clip only when switched on', async () => {
+    await type('Ship it');
+    expect(small()).toBeUndefined();
+    await act(async () => {
+      await api.setSettings({ ...(await api.start()).settings, appNames: true });
+    });
+    expect(small()).toBe('Slack');
+  });
+  it('keeps the type of a hidden clip, without the app name', async () => {
+    await type('AWS');
+    expect(small()).toContain('AWS access key');
+    expect(small()).not.toContain('Terminal');
+  });
+});
+
 describe('font size', () => {
   const look = () => {
     const x = document.querySelector<HTMLElement>('.shelf')!.style;
     return [x.getPropertyValue('--more'), x.getPropertyValue('--row')];
   };
   it('grows the text, and the rows only when the text needs it', async () => {
-    expect(look()).toEqual(['2px', '46px']);
+    expect(look()).toEqual(['2px', '38px']);
     const set = async (p: object) =>
       act(async () => {
         await api.setSettings({ ...(await api.start()).settings, ...p });
       });
+    await set({ appNames: true });
+    expect(look()).toEqual(['2px', '46px']);
     await set({ fontSize: 18 });
     expect(look()).toEqual(['5px', '54px']);
     await set({ dense: true });

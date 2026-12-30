@@ -67,6 +67,8 @@ export function windowOf(scroll: number, view: number, step: number, count: numb
   ];
 }
 
-/** List rows grow only when two lines of text (one if condensed) no longer fit */
-export const rowHeight = (font: number, dense: boolean) =>
-  dense ? Math.max(32, Math.ceil(font * 1.4) + 6) : Math.max(46, Math.ceil((2 * font - 1) * 1.4) + 5);
+/** List rows grow only when the text no longer fits. App names add a second line. */
+export const rowHeight = (font: number, dense: boolean, appNames: boolean) => {
+  if (dense) return Math.max(32, Math.ceil(font * 1.4) + 6);
+  return appNames ? Math.max(46, Math.ceil((2 * font - 1) * 1.4) + 5) : Math.max(38, Math.ceil(font * 1.4) + 6);
+};

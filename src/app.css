@@ -672,13 +672,13 @@ img.app {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Condensed rows hide the small line, but here it is the only clue to what the clip is */
-.shelf[data-dense='true'] .item .what.secret {
+/* One-line rows: here the small text is the only clue to what the clip is, so it sits beside it */
+.shelf:is([data-dense='true'], [data-names='false']) .item .what.secret {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
-.shelf[data-dense='true'] .item .what.secret small {
+.shelf:is([data-dense='true'], [data-names='false']) .item .what.secret small {
   display: block;
   flex: none;
 }
@@ -717,22 +717,22 @@ img.app {
   color: inherit;
   border-radius: 3px;
 }
-/* The matching words in an image say why it is here, so condensed rows show them too */
+/* The matching words in an image say why it is here, so one-line rows show them too */
 .item .what.secret small,
 .item .what.inside small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shelf[data-dense='true'] .item .what.inside {
+.shelf:is([data-dense='true'], [data-names='false']) .item .what.inside {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
-.shelf[data-dense='true'] .item .what.inside div {
+.shelf:is([data-dense='true'], [data-names='false']) .item .what.inside div {
   flex: none;
 }
-.shelf[data-dense='true'] .item .what.inside small {
+.shelf:is([data-dense='true'], [data-names='false']) .item .what.inside small {
   display: block;
   flex: 1;
 }

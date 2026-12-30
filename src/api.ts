@@ -161,7 +161,7 @@ export interface LogState {
   size: number;
 }
 
-export type Site = 'repo' | 'sponsor';
+export type Site = 'repo';
 
 export const api = {
   start: () => invoke<Start>('start'),

@@ -10,7 +10,6 @@ import {
   type LogState,
   type RuleKind,
   type Settings,
-  type Site,
   type Start,
   type Unit,
   opacityOf,
@@ -1322,11 +1321,6 @@ function Privacy({ s, save, start }: PageProps) {
 }
 
 function About({ start }: PageProps) {
-  const link = (text: string, page: Site) => (
-    <button className="key" onClick={() => void api.openPage(page)}>
-      {text}
-    </button>
-  );
   return (
     <>
       <Group>
@@ -1339,12 +1333,10 @@ function About({ start }: PageProps) {
         >
           <Ico n="lock" />
         </Line>
-        <Line name="Author" note="Eniz Karadzha" />
-        <Line name="Open source" note="Free software under GPL-3.0. It comes with no warranty.">
-          {link('Source code', 'repo')}
-        </Line>
-        <Line name="Support the project" note="Donations help keep it going.">
-          {link('Sponsor', 'sponsor')}
+        <Line name="GitHub">
+          <button className="key" aria-label="GitHub" title="GitHub" onClick={() => void api.openPage('repo')}>
+            <Ico n="github" />
+          </button>
         </Line>
       </Group>
     </>

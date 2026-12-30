@@ -113,16 +113,21 @@ describe('maximum clips', () => {
 });
 
 describe('about page', () => {
-  it('names the author, the license and the version', async () => {
+  it('shows the version, with no author, license or donation rows', async () => {
     await click('About');
-    for (const t of ['Eniz Karadzha', 'never sends your clips anywhere', 'GPL-3.0', 'Version 1.0.0'])
+    for (const t of ['never sends your clips anywhere', 'Version 1.0.0'])
       expect(document.body.textContent).toContain(t);
+    for (const t of ['Author', 'Eniz', 'Open source', 'GPL', 'Support the project', 'Sponsor'])
+      expect(document.body.textContent).not.toContain(t);
   });
-  it('opens its links by name, so the page can not send its own address', async () => {
+  it('has a GitHub icon row in the card that opens the repository by name', async () => {
     await click('About');
-    for (const b of ['Source code', 'Sponsor']) await click(b);
-    expect(document.body.textContent).not.toContain('Profile');
-    expect(calls.filter(c => c.cmd === 'open_page').map(c => c.args.page)).toEqual(['repo', 'sponsor']);
+    const git = document.querySelector<HTMLButtonElement>('button[aria-label="GitHub"]')!;
+    expect(git.textContent).toBe('');
+    expect(git.closest('.group .row')!.querySelector('b')!.textContent).toBe('GitHub');
+    expect(git.querySelector('use')!.getAttribute('href')).toBe('#i-github');
+    await act(async () => git.click());
+    expect(calls.filter(c => c.cmd === 'open_page').map(c => c.args.page)).toEqual(['repo']);
   });
 });
 

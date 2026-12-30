@@ -608,7 +608,6 @@ fn allow_paste() -> bool {
 fn open_page(app: AppHandle, page: String) -> Reply {
     let url = match page.as_str() {
         "repo" => "https://github.com/enizvk/clipekho",
-        "sponsor" => "https://github.com/sponsors/enizvk",
         _ => return Err("Unknown page.".into()),
     };
     app.opener().open_url(url, None::<&str>).map_err(say)
